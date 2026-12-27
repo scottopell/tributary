@@ -196,7 +196,7 @@ export class Life {
     if (L > 1.5) { d.x += dx / L * Math.min(sp, L); d.y += dy / L * Math.min(sp, L); if ((d.walk = (d.walk || 0) + 1) % 4 === 0) this.track(d.x, d.y, 0, Math.atan2(dy, dx)); } else d.stay--;
     // grazing: seedlings and reeds go first; hooves wear down banks
     let ate = 0; const g = d.n * (L > 1.5 ? 0.002 : 0.006) * (w.winter > 0.3 ? 0.6 : 1);
-    sim.brush(d.x, d.y, 6, (i, k) => { const a = g * k * 1.6; ate += Math.min(veg[i], a) + Math.min(reed[i], a); veg[i] = Math.max(0, veg[i] - a); reed[i] = Math.max(0, reed[i] - a * 1.5); if (tree[i] < 0.45) { const t = tree[i] - a * 1.5; tree[i] = t > 0.01 ? t : 0; } });
+    sim.brush(d.x, d.y, 6, (i, k) => { if (sim.bank[i]) return; const a = g * k * 1.6; ate += Math.min(veg[i], a) + Math.min(reed[i], a); veg[i] = Math.max(0, veg[i] - a); reed[i] = Math.max(0, reed[i] - a * 1.5); if (tree[i] < 0.45) { const t = tree[i] - a * 1.5; tree[i] = t > 0.01 ? t : 0; } });
     if (L <= 1.5 && ate < g * 14) d.stay = 0; // eaten out: walk on
     d.fat += (Math.min(1, ate / (g * 40 + 1e-6)) - d.fat) * 0.02;
     if (w.p > 0.15 && w.p < 0.25 && d.born !== w.year) { d.born = w.year; d.n = Math.min(18, d.n + Math.round(d.n * 0.45 * Math.min(1, d.fat * 1.4) * Math.min(1, this.forage * 2.2))); }
@@ -233,7 +233,7 @@ export function report(s, plain) {
   const dams = s.bv.filter(c => c.dam && c.dam.p > 0.7).length, d = s.deer, w = s.wolf;
   list.push(['Beavers', s.bv.length ? `${s.bv.reduce((n, c) => n + c.fam, 0)}` : 'None', s.bv.length ? dams ? `${dams} dam${dams > 1 ? 's' : ''} standing, ${pondWord(s)}.` : 'Building.' : 'Want woods beside a narrow channel.'],
     ['Deer', d ? `${d.n}` : 'None', !d ? 'Want plenty of grass.' : w ? 'Wary. Keeping off the banks.' : d.n > 11 ? 'Many. Banks are thinning.' : 'Grazing by the water.'],
-    ['Wolves', w ? `${w.n}` : 'None', w ? 'Keeping the deer on the move.' : 'Come when deer are many.'],
+    ['Wolves', w ? `${w.n}` : 'None', w ? 'The valley is in good health: enough grass, deer and cover to hold a pack.' : d ? 'Not yet. A pack comes when deer are many.' : 'Not yet. Wolves follow deer, and deer follow plenty of grass.'],
     ['Geese', s.geese ? `${s.geese}` : 'None', s.geese ? 'Wintering on the delta.' : s.geeseWas ? `Back in autumn. Last flock: ${s.geeseWas}.` : 'Come in autumn. Bigger delta, bigger flock.']);
   return list;
 }

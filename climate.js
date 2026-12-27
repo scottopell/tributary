@@ -13,6 +13,11 @@ function storms(seed, y) {
   }
   if (cache.size > 40) cache.clear(); cache.set(key, s); return s;
 }
+// The snow that will melt next: known from autumn on. level 0 low, 1 fair, 2 high. Spring floods follow it.
+export function forecast(seed, step) {
+  const y = Math.floor(step / YEAR), p = step / YEAR - y, pack = wetness(seed, p > 0.25 ? y : y - 1), known = p > 0.6 || p <= 0.25;
+  return { known, now: p <= 0.25, pack, level: pack > 1.2 ? 2 : pack > 0.8 ? 1 : 0 };
+}
 export function climate(seed, step) {
   const y = Math.floor(step / YEAR), t = step - y * YEAR, p = t / YEAR, snowYear = p > 0.6 ? y : y - 1;
   const pack = wetness(seed, snowYear); // how much snow that winter brings

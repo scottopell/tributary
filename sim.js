@@ -1,8 +1,8 @@
 // Miniature river: local-inertial shallow water + erodible bed + plants.
 // Units are arbitrary "cells". Runs in browsers and in Node (no DOM use).
-import { climate } from './climate.js?v=7';
-import { Life, TICK } from './life.js?v=7';
-import { Folk, FT } from './folk.js?v=7';
+import { climate } from './climate.js?v=8';
+import { Life, TICK } from './life.js?v=8';
+import { Folk, FT } from './folk.js?v=8';
 const G = 9.8, DRY = 0.004;
 
 export function rng(seed) {
@@ -51,7 +51,7 @@ export class Sim {
     this.scene = scene; this.p = SCENES[scene]; this.seed = seed;
     const { W, H } = this.p, N = W * H;
     this.W = W; this.H = H; this.N = N;
-    for (const k of ['z', 'h', 'qx', 'qy', 'u', 'v', 'qs', 'veg', 'rock', 'near', 'dz', 'lim', 'nqx', 'nqy', 'mud', 'b', 'e', 'reed', 'tree', 'moist', 'cv', 'silt', 'mark'])
+    for (const k of ['z', 'h', 'qx', 'qy', 'u', 'v', 'qs', 'veg', 'rock', 'near', 'dz', 'lim', 'nqx', 'nqy', 'mud', 'b', 'e', 'reed', 'tree', 'moist', 'cv', 'silt', 'mark', 'bank'])
       this[k] = new Float32Array(N);
     this.rocks = []; this.step_ = 0; this.flow = 1; this.flood = 0; this.exported = 0; this.soak = 1; this.gravel = 0.3; this.now = climate(seed, 0);
     this.load = 1; this.out = new Float32Array(W); this.rand = rng(seed); this.life = new Life(this); this.folk = new Folk(this); this.generate();
@@ -154,7 +154,8 @@ export class Sim {
   // amt > 0 raises ground, < 0 digs. Brush is smooth.
   sculpt(x, y, r, amt) {
     if (amt < 0) { this.life.hit(x, y, r); this.folk.hit(x, y, r); }
-    this.brush(x, y, r, (i, w) => { this.z[i] = Math.max(0.5, Math.min(12, this.z[i] + amt * w)); if (amt < 0) this.veg[i] *= 1 - w * 0.8; else this.veg[i] *= 1 - w * 0.5; this.tree[i] *= 1 - w * 0.6; this.reed[i] *= 1 - w * 0.8; });
+    // Earth the player piles up is a bank: bare, it washes out like any sand; planted, roots hold it (see sediment and plants).
+    this.brush(x, y, r, (i, w) => { this.z[i] = Math.max(0.5, Math.min(12, this.z[i] + amt * w)); if (w > 0.2) this.bank[i] = amt > 0 ? 1 : 0; if (amt < 0) this.veg[i] *= 1 - w * 0.8; else this.veg[i] *= 1 - w * 0.5; this.tree[i] *= 1 - w * 0.6; this.reed[i] *= 1 - w * 0.8; });
   }
   // A cut that starts under water keeps that bed level: it never climbs over a bank on its way out.
   beginCut(x, y) {
@@ -188,6 +189,7 @@ export class Sim {
   plant(x, y, r) { this.brush(x, y, r, (i, w) => {
       if (this.h[i] > 0.35 || this.rock[i] > this.z[i]) return;
       if (this.h[i] > 0.03) this.reed[i] = Math.min(1, this.reed[i] + w * 0.25);
+      else if (this.bank[i]) this.veg[i] = Math.min(1, this.veg[i] + w * 0.6); // on a bank: turf, quickly. Grass is what binds it; no trees, so nobody comes to fell them
       else { this.veg[i] = Math.min(1, this.veg[i] + w * 0.3); this.tree[i] = Math.max(this.tree[i], Math.min(0.5, this.tree[i] + w * 0.12)); }
     }); }
   brush(x, y, r, f) {
@@ -295,12 +297,12 @@ export class Sim {
   }
 
   sediment() {
-    const { reed, tree, W, H, z, h, qx, qy, u, v, qs, veg, rock, near, dz, mud, p } = this, dt = p.dt * 2;
+    const { reed, tree, W, H, z, h, qx, qy, u, v, qs, veg, rock, near, dz, mud, bank, p } = this, dt = p.dt * 2, ROOT = 45; // a turfed bank grips far harder than wild grass
     for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
       let s = 0;
       if (h[i] > 0.02 && rock[i] <= z[i]) {
-        const e = (u[i] * u[i] + v[i] * v[i]) * (1 + 1.6 * near[i]) - p.uc2 * (1 + p.hold * 0.8 * veg[i] + 14 * tree[i] + 5 * reed[i]);
-        if (e > 0) { s = p.ks * e * Math.sqrt(e); if (s > 0.05) s = 0.05; }
+        const e = (u[i] * u[i] + v[i] * v[i]) * (1 + 1.6 * near[i]) - p.uc2 * (1 + p.hold * 0.8 * veg[i] + 14 * tree[i] + 5 * reed[i] + (bank[i] && veg[i] > 0.6 ? ROOT : 0));
+        if (e > 0) { s = p.ks * e * Math.sqrt(e); if (bank[i] && veg[i] <= 0.6) s *= 4; if (s > 0.05) s = 0.05; } // loose piled earth goes four times as fast as settled ground
       }
       qs[i] = s; const m = mud[i] + (s - mud[i]) * 0.04; mud[i] = m > 1e-7 ? m : 0;
     }
@@ -330,9 +332,12 @@ export class Sim {
         if (act === 0 && d < p.repose && d > -p.repose) continue;
         const hi = d > 0 ? j : i;
         if (y < H - 1) {
-          f += p.kd * act * d / (1 + p.hold * veg[hi] + 16 * tree[hi] + 4 * reed[hi]);
+          f += p.kd * act * d / (1 + p.hold * veg[hi] + 16 * tree[hi] + 4 * reed[hi] + (bank[hi] && veg[hi] > 0.6 ? ROOT : 0));
           if (d > p.repose) f += (d - p.repose) * 0.1 / dt; else if (d < -p.repose) f += (d + p.repose) * 0.1 / dt;
         }
+        // A turfed bank gives up no earth at all: the river cannot wear it or undermine it, only go over or round it.
+        if (f > 0 ? bank[j] && veg[j] > 0.6 : f < 0 && bank[i] && veg[i] > 0.6) f = 0;
+        else if (f > 0 ? bank[j] : f < 0 && bank[i]) f *= 3;
         dz[i] += f; dz[j] -= f;
         if (y === H - 1 && dir) this.exported += f * dt;
       }
@@ -380,10 +385,11 @@ export class Sim {
       // silt a flood leaves feeds the ground for a few years; `mark` remembers where water has stood
       if (d > 0.06) this.mark[i] = 1; else if (this.mark[i] > 0) this.mark[i] = Math.max(0, this.mark[i] - 0.00045);
       if (this.silt[i] > 0) this.silt[i] = Math.max(0, this.silt[i] - 0.0006);
-      if (d > p.drown) veg[i] -= veg[i] * (d > 0.2 ? 0.02 : 0.006);
+      const bk = this.bank[i]; if (bk && d > 0.4) this.bank[i] = 0; // the river has taken it
+      if (d > p.drown) { if (!(bk && veg[i] > 0.6)) veg[i] -= veg[i] * (d > 0.2 ? 0.02 : 0.006); } // turf on a bank stands any flood that does not bury it
       else if (!solid && qs[i] === 0 && veg[i] < 1) {
         const nb = Math.max(veg[i - 1], veg[i + 1], veg[i - W], veg[i + W]);
-        veg[i] = Math.min(1, veg[i] + g * (0.12 + 0.9 * nb) * (0.45 + 0.75 * wet));
+        veg[i] = Math.min(1, veg[i] + g * (0.12 + 0.9 * nb) * (0.45 + 0.75 * wet) * (bk && veg[i] < 0.6 ? 0.08 : 1)); // bare piled earth greens very slowly by itself: planting is the player's job
       }
       const sp = u[i] * u[i] + v[i] * v[i];
       if (!solid && d > 0.025 && d < 0.3 && sp < 0.2) {
@@ -403,17 +409,17 @@ export class Sim {
   }
 
   snapshot() {
-    const { N } = this, z = new Uint16Array(N), h = new Uint8Array(N), veg = new Uint8Array(N), reed = new Uint8Array(N), tree = new Uint8Array(N), silt = new Uint8Array(N), mark = new Uint8Array(N);
+    const { N } = this, z = new Uint16Array(N), h = new Uint8Array(N), veg = new Uint8Array(N), reed = new Uint8Array(N), tree = new Uint8Array(N), silt = new Uint8Array(N), mark = new Uint8Array(N), bank = Uint8Array.from(this.bank);
     for (let i = 0; i < N; i++) {
       z[i] = Math.max(0, Math.min(65535, this.z[i] * 5000)); h[i] = Math.min(255, this.h[i] * 100); veg[i] = this.veg[i] * 127; reed[i] = this.reed[i] * 255; tree[i] = this.tree[i] * 255; silt[i] = this.silt[i] * 255; mark[i] = this.mark[i] * 255;
     }
-    return { out: this.out.slice(), feed: this.feed.slice(), shed: this.shed, load: this.load, life: this.life.pack(), folk: this.folk.pack(), seen: this.folk.seen.slice(), silt, mark, gravel: this.gravel, ends: 1, vq: 127, step: this.step_, z, h, veg, reed, tree, rocks: this.rocks.filter(k => !k.held).map(k => ({ ...k })) };
+    return { out: this.out.slice(), feed: this.feed.slice(), shed: this.shed, load: this.load, life: this.life.pack(), folk: this.folk.pack(), seen: this.folk.seen.slice(), silt, mark, bank, gravel: this.gravel, ends: 1, vq: 127, step: this.step_, z, h, veg, reed, tree, rocks: this.rocks.filter(k => !k.held).map(k => ({ ...k })) };
   }
   restore(s) {
     for (let i = 0; i < this.N; i++) { this.z[i] = s.z[i] / 5000; this.h[i] = s.h[i] / 100; 
       const g = s.veg[i] / (s.vq || 255); this.veg[i] = Math.min(1, g);
       // Older saves: hand-planted thicket (above 1) becomes young trees.
-      this.tree[i] = s.tree ? s.tree[i] / 255 : Math.max(0, g - 1) * 0.6; this.reed[i] = s.reed ? s.reed[i] / 255 : 0; this.silt[i] = s.silt ? s.silt[i] / 255 : 0; this.mark[i] = s.mark ? s.mark[i] / 255 : 0;
+      this.tree[i] = s.tree ? s.tree[i] / 255 : Math.max(0, g - 1) * 0.6; this.reed[i] = s.reed ? s.reed[i] / 255 : 0; this.silt[i] = s.silt ? s.silt[i] / 255 : 0; this.mark[i] = s.mark ? s.mark[i] / 255 : 0; this.bank[i] = s.bank ? s.bank[i] : 0;
      }
     this.qx.fill(0); this.qy.fill(0); this.u.fill(0); this.v.fill(0); this.mud.fill(0); this.qs.fill(0);
     this.rocks = s.rocks.map(k => ({ ...k })); this.step_ = s.step; this.flood = 0; this.gravel = s.gravel ?? 0.3; this.now = climate(this.seed, s.step); this.life.restore(s.life); this.folk.restore(s.folk, s.seen); if (s.out) { this.out.set(s.out); this.feed.set(s.feed); this.shed = s.shed; this.load = s.load; } this.stampRocks();

@@ -87,6 +87,8 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 #top.pane>*{pointer-events:auto}#top{pointer-events:auto}
 #when{font-size:15px;flex:1;color:#e9c97a}
 #top button{padding:0 10px;font-size:14px}
+#top #fc{display:inline-flex;align-items:center;gap:4px;padding:0 8px 0 4px;font-size:12.5px;color:#a89a74;border:0;margin-right:auto}#top #fc[hidden]{display:none}#fc svg{width:15px;height:15px;fill:currentColor}#fc.lv1{color:#d9cda6}#fc.lv2{color:#5aa7e0;font-weight:700}#when{flex:0 1 auto !important;margin-right:2px}
+#menu label{display:none}#stats{grid-template-columns:repeat(2,1fr)}#stats>div:nth-child(3){display:none}
 #top button+button{border-left:1px solid rgba(184,154,85,.28);border-radius:0}
 #note{top:calc(env(safe-area-inset-top) + 56px);font-size:13.5px;padding:7px 12px;z-index:2}
 #menu{top:calc(env(safe-area-inset-top) + 54px);z-index:5}
@@ -114,19 +116,19 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 #pick{background:rgba(20,18,13,.95)}
 #towns>button{width:100%;text-align:left;display:grid;grid-template-columns:26px 1fr;gap:8px;padding:6px 0;min-height:44px;align-items:center}
 #towns i{font-style:normal;background:#8c2f22;color:#fff6dc;width:22px;height:22px;display:grid;place-items:center;border:1px solid #e8d9ad;font-weight:700;font-size:13px}
-#towns span{display:block;font-size:13px;color:#b9ab84}
+#towns b{display:block}
 .chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 7px 0 5px;margin:5px 5px 0 0;border:1px solid var(--c);border-radius:3px;color:var(--c);font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;vertical-align:middle}
 .chip svg{width:15px;height:15px;fill:currentColor}.chip.full{background:var(--c);color:#17140d}.chip.starve{background:rgba(224,86,63,.16)}.chip:empty,.chip:has(svg:only-child){padding:0 4px}
 #cardt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#cardt i{font-style:normal;background:#8c2f22;color:#fff6dc;width:22px;height:22px;display:grid;place-items:center;border:1px solid #e8d9ad;font-weight:700;font-size:13px}
 #cardt .chip{margin:0;border:0;padding:0;font-size:13px}#card.town p{margin-top:6px;font-size:13px}
-#towns span{display:block}#towns .chip{margin-top:3px}
+#towns .chip{margin-top:3px}
 #bar{background:#c9a55c}input[type=range]{accent-color:#c9a55c}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="A river valley you can settle and reshape by touch"></canvas>
 <canvas id="fauna" aria-hidden="true"></canvas>
-<div id="top" class="pane"><span id="when">Spring, year 1</span><button id="speed" aria-label="Change speed">1x</button><button id="sleep"><span id="end">Next year</span></button><button id="more" aria-expanded="false">Menu</button></div>
+<div id="top" class="pane"><span id="when">Spring, year 1</span><button id="fc" hidden aria-label="Flood forecast"></button><button id="speed" aria-label="Change speed">1x</button><button id="sleep"><span id="end">Next year</span></button><button id="more" aria-expanded="false">Menu</button></div>
 <div id="menu" class="pane" hidden>
   <button id="flood">Call a flood</button>
   <label>Water <input id="flow" type="range" min="0.4" max="1.8" step="0.05" value="1"></label>
@@ -136,7 +138,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 <div id="zoom" class="pane"><button id="worldbtn" aria-label="Show or leave the wider world">World</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button></div>
 <div id="note" class="pane" role="status"></div>
 <div id="right"><div id="undobox" class="pane" hidden><button id="undo">Undo</button></div><div id="comparebox" class="pane"><button id="compare">Before</button></div><div class="pane"><button id="lifebtn" aria-pressed="false">Advisors</button></div></div>
-<section id="book" class="pane" aria-label="Advisors" hidden><header><h2>Advisors</h2><button id="bookx">Close</button></header><div id="goal" hidden><div><b id="goalt"></b><b id="goaln"></b></div><div id="goalbar"><i></i></div><p id="goalw"></p><button id="goalgo" hidden>Choose a valley</button></div><h3 id="townsh">Towns</h3><div id="towns"></div><h3>Wildlife</h3><div id="kinds"></div><h3>Chronicle</h3><div id="log"></div></section>
+<section id="book" class="pane" aria-label="Advisors" hidden><header><h2>Advisors</h2><button id="bookx">Close</button></header><div id="goal" hidden><div><b id="goalt"></b><b id="goaln"></b></div><div id="goalbar"><i></i></div><p id="goalw"></p><button id="goalgo" hidden>Choose a valley</button></div><h3 id="townsh">Towns</h3><div id="towns"></div><h3>Valley health</h3><div id="kinds"></div><h3>Chronicle</h3><div id="log"></div></section>
 <div id="dock" class="pane">
   <button id="quest" hidden><span id="questw"></span></button>
   <div id="card" role="status" hidden><div><b id="cardt"></b><div id="cards"></div><p id="cardw"></p></div><button id="follow" aria-pressed="false">Follow</button><button id="cardx" aria-label="Close">Close</button></div>
@@ -149,6 +151,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 <section id="pick" class="pane" aria-label="Open a new valley" hidden><h2>The charter is met</h2><p>A town of size and a strong salmon run. Pick a valley to open.</p><button id="pickup"><b>Upstream</b><span>Steep, stony, quick water. Shapes the channels and gravel that reach you.</span></button><button id="pickdown"><b>Downstream</b><span>Flat, wet, slow water. Lives with whatever you send it.</span></button><button id="picklater">Later</button></section>
 <div id="bar"></div>
 <div id="stopbox" class="pane"><button id="stop">Stop here</button></div>
-<script type="module" src="main.js?v=7"></script>
+<script type="module" src="main.js?v=8"></script>
 </body>
 </html>

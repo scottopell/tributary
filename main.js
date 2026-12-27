@@ -1,13 +1,13 @@
-import { Sim, SCENES } from './sim.js?v=7';
-import { Renderer } from './render.js?v=7';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=7';
-import { climate, YEAR } from './climate.js?v=7';
-import { Fauna } from './fauna.js?v=7';
-import { report, GOAL } from './life.js?v=7';
-import { ground } from './inspect.js?v=7';
-import { words, active, reading } from './folk.js?v=7';
-import { SIGNS, chip, icon } from './signs.js?v=7';
-import { TOWN } from './life.js?v=7';
+import { Sim, SCENES } from './sim.js?v=8';
+import { Renderer } from './render.js?v=8';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=8';
+import { climate, YEAR, forecast } from './climate.js?v=8';
+import { Fauna } from './fauna.js?v=8';
+import { report, GOAL } from './life.js?v=8';
+import { ground } from './inspect.js?v=8';
+import { words, active, reading, Folk } from './folk.js?v=8';
+import { SIGNS, chip, icon } from './signs.js?v=8';
+import { TOWN } from './life.js?v=8';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
@@ -192,6 +192,7 @@ const goHome = () => flyTo(cam.home), goWorld = () => flyTo(cam.min, X0 + GW * C
 const shifted = () => Math.abs(cam.x - sim.W / 2) > 4 || Math.abs(cam.y - sim.H / 2) > 4;
 const outside = () => world && cam.s < cam.home * 0.8;
 // The wider world stays off the table until a town is big enough to care about it (the charter, size 4).
+Folk.all = () => Object.values(valleys).map(v => v.sim.folk);
 const wide = () => world && Object.values(valleys).some(v => v.sim.folk.s.stage >= 4);
 const toLand = (px, py) => { const d = canvas.width / innerWidth; return { x: (px * d - canvas.width / 2) / cam.s + cam.x, y: (py * d - canvas.height / 2) / cam.s + cam.y }; };
 addEventListener('resize', () => fit(true)); // a sliding browser toolbar must not reset the zoom
@@ -351,7 +352,8 @@ function card(f, life) {
     let old = null; for (const s of hist) { if (s.step > step - 1000) break; if (!old || s.step <= step - YEAR) old = s; }
     const c = old && climate(sim.seed, old.step), den = life?.bv.find(b => b.dam && b.dam.p > 0.5 && Math.hypot(b.x - sel.x, b.y - sel.y) < 2.6);
     const fw = !view && words(sim.folk, sel.x, sel.y);
-    r = fw ? fw : rock ? { t: 'Rock', w: 'Water speeds up around it and digs beside it.' } : den ? { t: 'Beaver lodge', w: `Home to ${den.fam}.` }
+    const bk = !view && sim.bank[i] && sim.h[i] < 0.05 ? (sim.veg[i] > 0.6 ? { t: 'Planted bank', w: 'Turf holds it against the river. Dig to remove.' } : { t: 'Bare bank', w: 'Loose earth. It washes out in a few floods. Plant it to make it hold.' }) : null;
+    r = fw ? fw : bk ? bk : rock ? { t: 'Rock', w: 'Water speeds up around it and digs beside it.' } : den ? { t: 'Beaver lodge', w: `Home to ${den.fam}.` }
       : ground(sim, f, i, !view, old, c && `${SEASONS[c.season].toLowerCase()}, year ${c.year + 1}`, life ? [...life.bv.map(b => b.dam).filter(Boolean), ...life.old] : []);
   }
   const key = r.t + r.w + sel.follow + (r.town ? JSON.stringify(r.town) : '') + (r.chips ? JSON.stringify(r.chips) : ''); if (key === cardKey) return; cardKey = key;
@@ -383,6 +385,7 @@ for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setT
 $('#speed').onclick = () => setSpeed((speed + 1) % 3);
 $('#flood').onclick = () => { if (sim && !away) { showNow(); for (const v of world ? Object.values(valleys) : [{ sim }]) v.sim.startFlood(); if (!speed) setSpeed(1); say(world ? 'A storm breaks over the mountains.' : 'Water is rising.'); } };
 $('#sleep').onclick = () => leave(YEAR, 'a year');
+$('#fc').onclick = () => say($('#fc').dataset.say, 4000);
 $('#quest').onclick = () => { if (book.hidden) $('#lifebtn').click(); };
 $('#more').onclick = () => { const m = $('#menu'); m.hidden = !m.hidden; $('#more').setAttribute('aria-expanded', !m.hidden); };
 const closeMenu = () => { $('#menu').hidden = true; $('#more').setAttribute('aria-expanded', false); };
@@ -440,7 +443,7 @@ function quest() {
   else if (cut > 2) q = { h: 'Road cut', s: ['Red dashes = washed out', 'Dry stretches mend themselves', 'Road, then tap the red to rebuild it as bridge'] };
   else if (s.stage === 1) q = town.dock ? { h: `${town.name} is fishing`, s: [chip('fish', 'enough for next size = growth'), 'Watch the bar under its name'] } : { h: 'No fish yet', s: [chip('fish', 'needs a landing'), 'Road, then drag from town to the water'] };
   else if (s.stage === 2) q = { h: 'Size 2: grain', s: [chip('grain', 'comes from meadow beside roads'), 'Road out through open grass', 'Blue ground: richest soil, floods most'] };
-  else if (s.stage === 3) q = { h: 'Size 3: timber', s: [chip('timber', 'comes from grown trees beside roads'), 'New tools: Dig, Raise, Plant', 'Shape land anywhere, even unexplored'] };
+  else if (s.stage === 3) q = { h: 'Size 3: timber, and earthworks', s: [chip('timber', 'comes from grown trees beside roads'), 'Raise a bank, then Plant it so it holds', 'Dig a channel to lead water away'] };
   else if (s.towns.length < 2 && fk.allowed() > 1) q = { h: 'Size 4: second town', s: ['Town, then tap explored dry ground', chip('link', 'towns joined by road or deep water share goods'), 'World button: valleys beyond'] };
   else { const g = world ? goal() : null; q = g && opened().length < 3 ? (canOpen() ? { h: 'Charter met', s: ['Advisors, then choose a new valley'] } : { h: 'Charter: open a new valley', s: [chip(g.big >= g.town ? 'grow' : 'hold', `town size ${g.big}/${g.town}`, g.big >= g.town ? 'full' : 'want'), chip('fish', `salmon this autumn ${g.now}/${g.need}`, g.now >= g.need ? 'full' : 'want'), 'Towns eat fish: mind the river'] }) : null; }
   const st = land ? s.stage : 9, key = (q ? q.h + q.s.map(v => v.textContent ?? v).join() : '') + st + tool + fk.used() + fk.cap() + s.towns.length;
@@ -448,11 +451,12 @@ function quest() {
   $('#quest').hidden = !q; $('#questw').replaceChildren(...(q ? [el('b', q.h), ...q.s.map(v => { const d = el('span', ''); d.append(v); return d; })] : []));
   for (const b of document.querySelectorAll('[data-tool]')) { const hide = b.dataset.tool === 'town' ? !land || fk.canTown(-1, -1) === 'x' : +b.dataset.stage > st; if (b.hidden !== hide) b.hidden = hide; }
   $('#hintl').textContent = tool === 'road' ? `Road ${fk.used()} of ${fk.cap()}` : tool === 'town' ? `Towns ${s.towns.length} of ${Math.max(1, s.stage < 4 ? 1 : fk.allowed())}` : s.towns.length ? `${s.towns.length} town${s.towns.length > 1 ? 's' : ''}, largest ${fk.best()}` : 'No town yet';
-  $('#hintr').textContent = tool === 'road' ? 'crossing water costs 3' : tool === 'town' ? 'tap dry ground' : tool === 'look' ? 'drag to move, tap to inspect' : tool === 'dig' ? 'drag to cut a channel' : tool === 'raise' ? 'drag to build up ground' : 'drag to plant';
+  $('#hintr').textContent = tool === 'road' ? 'crossing water costs 3' : tool === 'town' ? 'tap dry ground' : tool === 'look' ? 'drag to move, tap to inspect' : tool === 'dig' ? 'channel: leads water away' : tool === 'raise' ? 'bank: bare earth washes out' : 'on a bank: turf that holds it';
 }
 $('#lifebtn').onclick = () => { closeMenu(); choose(null); book.hidden = !book.hidden; bookT = 0; bookKey = ''; $('#lifebtn').setAttribute('aria-pressed', !book.hidden); document.body.classList.toggle('book', !book.hidden); };
 $('#goalgo').onclick = () => { $('#lifebtn').click(); offer(); };
 $('#bookx').onclick = () => $('#lifebtn').click();
+const HEALTH = ['Wolves', 'Fish', 'Beavers']; // what the Advisors book reports: wolves first, as the sign of a whole valley in good order
 const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
 function wildlife(s) {
   const t = performance.now();
@@ -460,7 +464,7 @@ function wildlife(s) {
   if (book.hidden || t - bookT < 600) return; bookT = t;
   const fs = view ? view.folk : sim.folk.s;
   const key = JSON.stringify([report(s, scene === 'plain'), s?.log, fs?.towns, world && !view && [goal().now, goal().k, canOpen(), here]]); if (key === bookKey) return; bookKey = key; // rebuilding under a finger would eat the tap
-  $('#kinds').replaceChildren(...report(s, scene === 'plain').map(([k, n, why]) => { const d = el('button', ''); d.append(el('b', k), el('i', n), el('span', why)); if (n === 'None') { d.className = 'none'; d.disabled = true; } d.onclick = () => { $('#lifebtn').click(); k === 'Geese' ? goWorld() : visit(ROWS[k]); }; return d; }));
+  $('#kinds').replaceChildren(...report(s, scene === 'plain').filter(r => HEALTH.includes(r[0])).sort((a, b) => HEALTH.indexOf(a[0]) - HEALTH.indexOf(b[0])).map(([k, n, why]) => { const d = el('button', ''); d.append(el('b', k), el('i', n), el('span', why)); if (n === 'None') { d.className = 'none'; d.disabled = true; } d.onclick = () => { $('#lifebtn').click(); k === 'Geese' ? goWorld() : visit(ROWS[k]); }; return d; }));
   const on = active(fs?.stage || 0), gname = ['grain', 'timber', 'fish'];
   $('#towns').replaceChildren(...(fs?.towns.length ? fs.towns.map(t => { const d = el('button', ''), b = el('div', ''), T = reading(sim.folk, t), row = el('span', ''); row.append(chip(T.trend, null), ...T.goods.map(g => chip(g.id, `${g.have}/${g.want}`, g.state))); b.append(el('b', t.name), row); d.append(el('i', String(t.size)), b); d.onclick = () => { $('#lifebtn').click(); flyTo(cam.home * 2.4, t.x, t.y); choose({ x: t.x, y: t.y }); setTool('look'); choose({ x: t.x, y: t.y }); }; return d; }) : [el('p', 'No towns yet.')]));
   const gb = $('#goal'); gb.hidden = !world || !!view || (fs?.stage || 0) < 4;
@@ -491,6 +495,7 @@ const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter']; let labelT = 0, joinT 
 function readouts(sky, q) {
   const t = performance.now(); if (t - labelT < 200) return; labelT = t;
   $('#when').textContent = `${SEASONS[sky.season]} · Year ${sky.year + 1}`;
+  { const fc = forecast(sim.seed, view ? view.step : sim.step_), b = $('#fc'), key = fc.known ? (fc.now ? 'n' : 'c') + fc.level : ''; if (b.dataset.k !== key) { b.dataset.k = key; b.hidden = !fc.known; b.replaceChildren(icon('flood'), ['low', 'fair', 'high'][fc.level]); b.className = 'lv' + fc.level; b.dataset.say = `${['Thin', 'Fair', 'Deep'][fc.level]} snow in the mountains. ${fc.now ? 'This' : 'Next'} spring's flood: ${['low', 'ordinary', 'high'][fc.level]}.`; } }
   if (!outside()) return;
   $('#snow').textContent = sky.snow > 0.6 ? 'Deep' : sky.snow > 0.25 ? 'Some' : sky.snow > 0.02 ? 'Thin' : 'None';
   $('#river').textContent = q > 2.2 ? 'Flood' : q > 1.3 ? 'High' : q > 0.75 ? 'Normal' : 'Low';

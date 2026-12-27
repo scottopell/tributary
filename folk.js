@@ -1,11 +1,13 @@
 // People. You found towns and draw roads; whether anyone stays is up to the valley.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const FT = 100; // steps between updates
-export { TOWN as CHARTER } from './life.js?v=7';
+export { TOWN as CHARTER } from './life.js?v=8';
 export const GOODS = ['grain', 'timber', 'fish'];
 const UNIT = { grain: 40, timber: 16, fish: 5 }; // how much land, wood or fish keeps one size of town
 const BRIDGE = 3, REACH0 = 36, REACH1 = 14, WORK = 4, YARD = 6, MAXSIZE = 9;
-const NAMES = ['Alder Ford', 'Mill Reach', 'Stonewater', 'Otter Bank', 'Greywillow', 'Kingsbar', 'Reedham', 'Larkmeadow', 'Highbank', 'Eelbridge', 'Ashcombe', 'Saltmarsh', 'Fennick', 'Marlow Bend', 'Cobble Hythe', 'Heronsgate'];
+const NAMES = ['Alder Ford', 'Mill Reach', 'Stonewater', 'Otter Bank', 'Greywillow', 'Kingsbar', 'Reedham', 'Larkmeadow', 'Highbank', 'Eelbridge', 'Ashcombe', 'Saltmarsh', 'Fennick', 'Marlow Bend', 'Cobble Hythe', 'Heronsgate',
+  'Withy Holt', 'Brackwater', 'Plover Green', 'Tanners Wharf', 'Oxbow', 'Sedgeley', 'Corran', 'Loamstead', 'Drakes Landing', 'Mossford', 'Shingle End', 'Elverton', 'Hazel Weir', 'Quillby', 'Marrow Fen', 'Thornwade',
+  'Lantern Quay', 'Pikehurst', 'Old Staithe', 'Wrenfield', 'Gravelly', 'Cress Bridge', 'Burdock', 'Teal Hollow'];
 const blank = seed => ({ v: 1, r: seed | 0, towns: [], rc: [], rw: [], rb: [], id: 0, stage: 0 });
 // The game opens up a step at a time. Each stage adds one thing to think about.
 //   0 nothing yet · 1 a town: roads, fish · 2 size 2: grain · 3 size 3: timber, shaping the land · 4 size 4: more towns, the charter
@@ -63,7 +65,8 @@ export class Folk {
     return '';
   }
   addTown(x, y) {
-    const { s } = this, used = new Set(s.towns.map(t => t.name)), free = NAMES.filter(n => !used.has(n));
+    // No two towns share a name, in this valley or any other. Folk.all, set by the game, lists every valley's settlers.
+    const { s } = this, used = new Set((Folk.all?.() || [this]).concat([this]).flatMap(f => f.s.towns.map(t => t.name))), free = NAMES.filter(n => !used.has(n));
     const t = { id: ++s.id, x: Math.round(x), y: Math.round(y), size: 1, g: 0, name: free[this.rand() * free.length | 0] || `Town ${s.id}`, has: [0, 0, 0], tot: 1, short: '', wet: 0 };
     s.towns.push(t); if (!s.stage) s.stage = 1; this.clear(t); this.reveal(t.x, t.y, 22); this.tell(`${t.name} is founded.`); this.survey(); return t;
   }
@@ -198,7 +201,7 @@ export class Folk {
     for (let k = 0; k < R; k++) { if (s.rw[k] < 0.5) continue; const n = at.get(find(k)); if (!n) continue; rnet[k] = n.id; if (land[k]) { n.landing = true; n.dockAt ??= [s.rc[k] % W, s.rc[k] / W | 0]; } stamp(s.rc[k] % W, s.rc[k] / W | 0, WORK, n.id); }
     for (let i = W * 4; i < N - W * 4; i++) {
       const id = work[i], n = id ? nets[id - 1] : null, see = this.seen[i];
-      if (map[i] || h[i] > 0.03) { work[i] = 0; continue; }
+      if (map[i] || h[i] > 0.03 || sim.bank[i]) { work[i] = 0; continue; }
       if (tree[i] > 0.35) { if (n) { n.raw[1] += tree[i]; if (n.wood.length < 400) n.wood.push(i); } if (n || see) add(i, 1, tree[i] / UNIT.timber, !!n); work[i] = 0; }
       else if (veg[i] > 0.45 && tree[i] < 0.25) { const v = 0.5 + 0.7 * silt[i]; if (n) n.raw[0] += v; if (n || see) add(i, 0, v / UNIT.grain, !!n); } // meadow; best where a flood left silt
       else work[i] = 0;
@@ -207,7 +210,11 @@ export class Folk {
     const docks = nets.filter(n => n.landing).length, fish = sim.life.s.fish / UNIT.fish;
     for (const n of nets) {
       n.raw[2] = n.landing ? fish / Math.max(1, docks) : 0;
-      n.has = [n.raw[0] / UNIT.grain, n.raw[1] / UNIT.timber, n.raw[2]];
+      // Towns keep stores. What is gathered fills them within a season; when supply fails they run down over most of a year,
+      // so a town answers to how the valley has been doing, not to one bad week.
+      const now = [n.raw[0] / UNIT.grain, n.raw[1] / UNIT.timber, n.raw[2]], old = n.towns.filter(t => t.st);
+      n.has = now.map((v, g) => { if (!old.length) return v; const st = old.reduce((a, t) => a + t.st[g], 0) / old.length; return st + (v - st) * (v > st ? 0.15 : 1 / 80); });
+      for (const t of n.towns) t.st = n.has.slice();
       const on = active(s.stage), nt = n.towns.length, want = on.find(g => n.has[g] < need(n.tot + 1, nt, g)), lack = on.some(g => n.has[g] < need(n.tot, nt, g) - 0.25);
       for (const t of n.towns) { t.has = n.has.map(v => Math.round(v * 10) / 10); t.tot = n.tot; t.nt = nt; t.short = want === undefined ? '' : GOODS[want]; t.lack = lack && n.tot > nt ? 1 : 0; t.dock = n.landing ? 1 : 0; t.net = n.id; }
     }
