@@ -1,13 +1,13 @@
-import { Sim, SCENES } from './sim.js?v=5';
-import { Renderer } from './render.js?v=5';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=5';
-import { climate, YEAR } from './climate.js?v=5';
-import { Fauna } from './fauna.js?v=5';
-import { report, GOAL } from './life.js?v=5';
-import { ground } from './inspect.js?v=5';
-import { words, active, reading } from './folk.js?v=5';
-import { SIGNS, chip, icon } from './signs.js?v=5';
-import { TOWN } from './life.js?v=5';
+import { Sim, SCENES } from './sim.js?v=6';
+import { Renderer } from './render.js?v=6';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=6';
+import { climate, YEAR } from './climate.js?v=6';
+import { Fauna } from './fauna.js?v=6';
+import { report, GOAL } from './life.js?v=6';
+import { ground } from './inspect.js?v=6';
+import { words, active, reading } from './folk.js?v=6';
+import { SIGNS, chip, icon } from './signs.js?v=6';
+import { TOWN } from './life.js?v=6';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
@@ -218,7 +218,7 @@ function drawMap(f) {
   if (now - mapT > 250) {
     mapT = now; const d = map.img.data;
     const sn = scene === 'rocks' ? null : view ? view.seen : sim.folk.seen;
-    for (let i = 0; i < W * H; i++) { if (sn && !sn[i]) { d[i * 4] = 16; d[i * 4 + 1] = 17; d[i * 4 + 2] = 15; d[i * 4 + 3] = 255; continue; } const v = f.veg[i] + f.tree[i] * 0.6, w = f.h[i] > 0.04; d[i * 4] = w ? 38 : 190 - 105 * v; d[i * 4 + 1] = w ? 104 : 172 - 52 * v; d[i * 4 + 2] = w ? 128 : 140 - 85 * v; d[i * 4 + 3] = 255; }
+    for (let i = 0; i < W * H; i++) { const v = f.veg[i] + f.tree[i] * 0.6, w = f.h[i] > 0.04, k = sn && !sn[i] ? 0.38 : 1; d[i * 4] = k * (w ? 38 : 190 - 105 * v); d[i * 4 + 1] = k * (w ? 104 : 172 - 52 * v); d[i * 4 + 2] = k * (w ? 128 : 140 - 85 * v); d[i * 4 + 3] = 255; }
   }
   mc.putImageData(map.img, 0, 0);
   const w = Math.min(W, canvas.width / cam.s), h = Math.min(H, canvas.height / cam.s);
@@ -231,7 +231,7 @@ map.addEventListener('pointermove', mapMove);
 // ---------- touch ----------
 const pts = new Map(); let pinch = null, held = null, last = null, brush = null, stroke = null;
 const radius = () => tool === 'road' || tool === 'town' ? 1.2 : scene === 'rocks' ? 5 : tool === 'plant' ? 6 : 3.4;
-const ROADSAY = { full: 'Out of road. Bigger towns reach further. Dig takes road up again.', fog: 'Unexplored. Lay road toward it to see more.', edge: 'The valley ends here.' };
+const ROADSAY = { full: 'Out of road length. Bigger towns reach further. Dig takes road up again.', fog: 'Unexplored. Lay road toward it to see more.', edge: 'The valley ends here.' };
 function drop() { if (held) { held.held = false; held.lift = 0; held.base = sim.bedAt(held.x, held.y); held = null; sim.stampRocks(); } }
 function work(a, b, still) {
   if (stroke?.dead) return;
@@ -239,7 +239,7 @@ function work(a, b, still) {
   const depth = scene === 'rocks' ? 0.13 : 0.12;
   for (let k = 1; k <= n; k++) {
     const x = a.x + (b.x - a.x) * k / n, y = a.y + (b.y - a.y) * k / n, w = still ? 0.12 : d / n;
-    if (tool === 'road') { if (stroke.dead) return; const c = sim.folk.pave(x, y); if (ROADSAY[c]) { stroke.dead = true; say(ROADSAY[c]); return; } if (c === 'mended') say('Mended.', 1500); }
+    if (tool === 'road') { if (stroke.dead) return; const c = sim.folk.pave(x, y); if (ROADSAY[c]) { stroke.dead = true; say(ROADSAY[c]); return; } if (c === 'mended') say('Mended. Stretches under water are now bridge.', 2500); }
     else if (tool === 'town') return;
     else if (tool === 'dig') sim.cut(stroke.cut, x, y, r, depth * w); else if (tool === 'raise') sim.sculpt(x, y, r, depth * w); else if (tool === 'plant') sim.plant(x, y, r);
   }
@@ -261,15 +261,14 @@ canvas.addEventListener('pointerdown', e => {
 function begin() {
   stroke.live = true; const w = stroke.a, fk = sim.folk;
   if (tool === 'town') { stroke.dead = true; const why = fk.canTown(w.x, w.y); if (why) return say(why); }
-  else if (tool === 'road') { if (!fk.s.towns.length) { stroke.dead = true; return say('Found a town first.'); } if (!fk.near(w.x, w.y)) { stroke.dead = true; return say('Start a road at a town or at road already laid.'); } }
-  else if (!fk.known(w.x, w.y)) { stroke.dead = true; return say('Unexplored.'); }
+  else if (tool === 'road') { if (!fk.s.towns.length) { stroke.dead = true; return say('Found a town first.'); } const at = fk.anchor(w.x, w.y, Math.min(9, Math.max(3, 26 / (cam.s * innerWidth / canvas.width)))); if (!at) { stroke.dead = true; return say('Start on a town or on road already laid.'); } stroke.from = at; stroke.n0 = fk.s.rc.length; stroke.r = Math.min(9, Math.max(3, 26 / (cam.s * innerWidth / canvas.width))); }
   undo.push({ s: snap(), flood: sim.flood, t: performance.now() }); if (undo.length > 8) undo.shift(); stroke.cut = sim.beginCut(w.x, w.y);
   if (tool === 'rock') {
     held = sim.rockAt(w.x, w.y, 2.5);
     if (!held) { if (sim.rocks.length >= 24) { say('That is all the rocks there are. Move one.'); return; } held = sim.addRock(w.x, w.y, SCENES[scene].rockR * (0.65 + Math.random() * 0.6)); }
     held.held = true; held.lift = 1; held.tx = w.x; held.ty = w.y; sim.stampRocks();
   } else if (tool === 'town') { fk.addTown(w.x, w.y); setTool('look'); questKey = ''; }
-  else { last = w; brush = { ...w, r: radius() }; work(w, w, true); }
+  else { last = w; brush = { ...w, r: radius() }; work(stroke.from || w, w, true); }
 }
 canvas.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return;
@@ -306,6 +305,7 @@ function up(e) {
     pan = null; return;
   }
   if (held) { held.x = clampR(held.tx, sim.W); held.y = clampR(held.ty, sim.H); }
+  if (stroke?.live && !stroke.dead && tool === 'road' && last && stroke.from) { const to = sim.folk.landing(last.x, last.y, stroke.r, stroke.n0, stroke.from); if (to) work(last, to); } // stopped just short of another road: join it
   stroke = last = brush = null; drop();
 }
 const clampR = (v, L) => Math.max(4, Math.min(L - 5, v));
@@ -333,7 +333,6 @@ function choose(s) { sel = s; cardT = 0; cardKey = ''; $('#card').hidden = !s; $
 function tapAt(p) {
   const hit = fauna.find(p.x, p.y, Math.max(1.8, 20 / (cam.s * innerWidth / canvas.width)));
   if (hit) return choose({ ...hit, follow: false });
-  if (!view && !sim.folk.known(p.x, p.y)) return say('Unexplored. Roads and towns show you more of the valley.');
   if (sel && !sel.q && Math.hypot(sel.x - p.x, sel.y - p.y) < 3) return choose(null); // same spot again: put it away
   choose({ x: p.x, y: p.y });
 }
@@ -432,18 +431,19 @@ let bookT = 0, bookKey = '', questKey = '', questT = 0; const book = $('#book');
 function quest() {
   const t = performance.now(); if (t - questT < 500) return; questT = t;
   const fk = sim.folk, s = fk.s, land = scene !== 'rocks', town = s.towns[0], big = s.towns.reduce((a, b) => b.size > a.size ? b : a, town), cut = fk.broken();
-  let q = '';
-  if (!land || view) q = '';
-  else if (!s.stage) q = 'Your settlers have come up the river. The dark is unexplored. Choose Town, then tap dry ground a little back from the water.';
-  else if (cut > 2) q = 'A road is cut (dashed). Dry stretches mend themselves. Where the river has taken the ground, choose Road and tap the gap to bridge it, or lay a new way round.';
-  else if (s.stage === 1) q = town.dock ? `${town.name} is fishing the river. With food for one size more, a town grows: watch the bar under its name.` : `${town.name} has no fish. Choose Road and drag from the town down to the water.`;
-  else if (s.stage === 2) q = `Size 2. Now ${big.name} wants grain too. Drag a Road out through meadow: people farm a short way either side. Blue ground has flooded before: richest soil, riskiest road.`;
-  else if (s.stage === 3) q = `Size 3. Now timber is needed. Lead a road to a stand of grown trees. You can shape the land as well: Dig, Raise, Plant.`;
-  else if (s.towns.length < 2 && fk.allowed() > 1) q = 'Size 4. Settlers are ready: choose Town to found a second. Towns joined by road or by boat-deep water share what they have. The World button now shows the valleys beyond.';
-  else { const g = world ? goal() : null; q = g && opened().length < 3 ? (canOpen() ? 'The charter is met. Open Advisors to choose a new valley.' : `The charter: a town of size ${g.town} (now ${g.big}) and ${g.need} salmon through in one autumn (today ${g.now}). Towns eat fish, so mind the river.`) : ''; }
-  const st = land ? s.stage : 9, key = q + st + tool + fk.used() + fk.cap() + s.towns.length;
+  // Advice is a headline and a few short steps, never a paragraph. A step may be a string or a chip.
+  let q = null;
+  if (!land || view) q = null;
+  else if (!s.stage) q = { h: 'Found a town', s: ['Town, then tap dry ground', 'Keep back from the water', 'Dim land is unexplored: no building there yet'] };
+  else if (cut > 2) q = { h: 'Road cut', s: ['Red dashes = washed out', 'Dry stretches mend themselves', 'Road, then tap the red to rebuild it as bridge'] };
+  else if (s.stage === 1) q = town.dock ? { h: `${town.name} is fishing`, s: [chip('fish', 'enough for next size = growth'), 'Watch the bar under its name'] } : { h: 'No fish yet', s: [chip('fish', 'needs a landing'), 'Road, then drag from town to the water'] };
+  else if (s.stage === 2) q = { h: 'Size 2: grain', s: [chip('grain', 'comes from meadow beside roads'), 'Road out through open grass', 'Blue ground: richest soil, floods most'] };
+  else if (s.stage === 3) q = { h: 'Size 3: timber', s: [chip('timber', 'comes from grown trees beside roads'), 'New tools: Dig, Raise, Plant', 'Shape land anywhere, even unexplored'] };
+  else if (s.towns.length < 2 && fk.allowed() > 1) q = { h: 'Size 4: second town', s: ['Town, then tap explored dry ground', chip('link', 'towns joined by road or deep water share goods'), 'World button: valleys beyond'] };
+  else { const g = world ? goal() : null; q = g && opened().length < 3 ? (canOpen() ? { h: 'Charter met', s: ['Advisors, then choose a new valley'] } : { h: 'Charter: open a new valley', s: [chip(g.big >= g.town ? 'grow' : 'hold', `town size ${g.big}/${g.town}`, g.big >= g.town ? 'full' : 'want'), chip('fish', `salmon this autumn ${g.now}/${g.need}`, g.now >= g.need ? 'full' : 'want'), 'Towns eat fish: mind the river'] }) : null; }
+  const st = land ? s.stage : 9, key = (q ? q.h + q.s.map(v => v.textContent ?? v).join() : '') + st + tool + fk.used() + fk.cap() + s.towns.length;
   if (key === questKey) return; questKey = key;
-  $('#quest').hidden = !q; $('#questw').textContent = q;
+  $('#quest').hidden = !q; $('#questw').replaceChildren(...(q ? [el('b', q.h), ...q.s.map(v => { const d = el('span', ''); d.append(v); return d; })] : []));
   for (const b of document.querySelectorAll('[data-tool]')) { const hide = b.dataset.tool === 'town' ? !land || fk.canTown(-1, -1) === 'x' : +b.dataset.stage > st; if (b.hidden !== hide) b.hidden = hide; }
   $('#hintl').textContent = tool === 'road' ? `Road ${fk.used()} of ${fk.cap()}` : tool === 'town' ? `Towns ${s.towns.length} of ${Math.max(1, s.stage < 4 ? 1 : fk.allowed())}` : s.towns.length ? `${s.towns.length} town${s.towns.length > 1 ? 's' : ''}, largest ${fk.best()}` : 'No town yet';
   $('#hintr').textContent = tool === 'road' ? 'crossing water costs 3' : tool === 'town' ? 'tap dry ground' : tool === 'look' ? 'drag to move, tap to inspect' : tool === 'dig' ? 'drag to cut a channel' : tool === 'raise' ? 'drag to build up ground' : 'drag to plant';

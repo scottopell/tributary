@@ -1,7 +1,7 @@
 // People. You found towns and draw roads; whether anyone stays is up to the valley.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const FT = 100; // steps between updates
-export { TOWN as CHARTER } from './life.js?v=5';
+export { TOWN as CHARTER } from './life.js?v=6';
 export const GOODS = ['grain', 'timber', 'fish'];
 const UNIT = { grain: 40, timber: 16, fish: 5 }; // how much land, wood or fish keeps one size of town
 const BRIDGE = 3, REACH0 = 36, REACH1 = 14, WORK = 4, YARD = 6, MAXSIZE = 9;
@@ -54,7 +54,7 @@ export class Folk {
   canTown(x, y) {
     const { sim, s } = this, { W, H, h } = sim; x = Math.round(x); y = Math.round(y);
     if (!this.land) return 'Nobody settles here.';
-    if (!this.known(x, y)) return 'Unexplored. Roads and towns show you more of the valley.';
+    if (!this.known(x, y)) return 'Unexplored. Towns and roads only go on land you have reached.';
     if (x < 6 || y < 8 || x > W - 7 || y > H - 10) return 'Too close to the edge of the valley.';
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (h[(y + j) * W + x + i] > 0.03) return 'Towns need dry ground.';
     if (s.towns.some(t => Math.hypot(t.x - x, t.y - y) < 16)) return 'Too close to another town.';
@@ -70,13 +70,28 @@ export class Folk {
   // A town stands on a low mound its builders raise.
   clear(t) { const { sim } = this; sim.brush(t.x, t.y, 4, (i, w) => { sim.z[i] += 0.22 * Math.min(1, w * 2.5); if (w > 0.3) { sim.tree[i] *= 0.2; sim.reed[i] = 0; } }); }
   townAt(x, y, r = 3) { let b = null, bd = r; for (const t of this.s.towns) { const d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; b = t; } } return b; }
-  roadAt(x, y, r = 1.5) {
+  roadAt(x, y, r = 1.5, below = 1e9) {
     const { sim, map } = this, { W } = sim, R = Math.ceil(r); let b = 0, bd = r + 0.01; x = Math.round(x); y = Math.round(y);
-    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = x + i, Y = y + j; if (X < 1 || Y < 1 || X > W - 2 || Y > sim.H - 2) continue; const k = map[Y * W + X]; if (k && Math.hypot(i, j) < bd) { bd = Math.hypot(i, j); b = k; } }
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = x + i, Y = y + j; if (X < 1 || Y < 1 || X > W - 2 || Y > sim.H - 2) continue; const k = map[Y * W + X]; if (k && k <= below && Math.hypot(i, j) < bd) { bd = Math.hypot(i, j); b = k; } }
     return b - 1; // index into rc, or -1
   }
   // A road can only start from a town or from road already laid.
   near(x, y) { return !!this.townAt(x, y, 4.5) || this.roadAt(x, y, 2.5) >= 0; }
+  // Where a new stretch of road joins on: the nearest road cell or town centre within r cells of a touch, or null.
+  // A stroke is laid from here, so a finger that lands a little off still makes one joined road.
+  anchor(x, y, r) {
+    const { W } = this.sim, k = this.roadAt(x, y, r), t = this.townAt(x, y, r + 2);
+    const road = k >= 0 ? { x: this.s.rc[k] % W, y: this.s.rc[k] / W | 0 } : null;
+    if (road && t) return Math.hypot(road.x - x, road.y - y) <= Math.hypot(t.x - x, t.y - y) ? road : { x: t.x, y: t.y };
+    return road || (t ? { x: t.x, y: t.y } : null);
+  }
+  // Where a stroke that stops just short should join on: the nearest road cell that was there before the stroke
+  // (the first n0 cells), within r, and not simply the place the stroke set out from.
+  landing(x, y, r, n0, from) {
+    const { W } = this.sim, k = this.roadAt(x, y, r, n0); if (k < 0) return null;
+    const q = { x: this.s.rc[k] % W, y: this.s.rc[k] / W | 0 };
+    return Math.hypot(q.x - x, q.y - y) > 1.5 && (!from || Math.hypot(q.x - from.x, q.y - from.y) > r + 2) ? q : null;
+  }
   // Lay one cell of road. Returns 'ok', 'same', 'full', 'edge', or 'mended'.
   pave(x, y) {
     const { sim, s, map } = this, { W, H, h } = sim; x = Math.round(x); y = Math.round(y);
@@ -93,8 +108,7 @@ export class Folk {
   mend(k) {
     const { sim, s, map } = this, { W, h } = sim, run = [k], seen = new Set([k]);
     for (let a = 0; a < run.length; a++) { const i = s.rc[run[a]]; for (let j = -1; j <= 1; j++) for (let d = -1; d <= 1; d++) { const q = map[i + j * W + d] - 1; if (q >= 0 && !seen.has(q) && s.rw[q] < 0.5) { seen.add(q); run.push(q); } } }
-    let extra = 0; for (const q of run) if (!s.rb[q] && h[s.rc[q]] > 0.04) extra += BRIDGE - 1;
-    if (this.used() + extra > this.cap()) return false;
+    // Mending never fails. A stretch that turns into bridge may push the total past the limit; that only stops new road.
     for (const q of run) { s.rw[q] = 1; if (h[s.rc[q]] > 0.04) s.rb[q] = 1; }
     return true;
   }

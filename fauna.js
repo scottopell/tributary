@@ -1,6 +1,6 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=5';
-import { stamp, BAD, DIM } from './signs.js?v=5';
+import { spine } from './life.js?v=6';
+import { stamp, BAD, DIM } from './signs.js?v=6';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -46,7 +46,7 @@ export class Fauna {
       const spot = (l, r, col) => { g.fillStyle = col; for (let q = 0; q < l.length; q += 2) { g.beginPath(); g.arc(l[q], l[q + 1], r, 0, TAU); g.fill(); } };
       stroke(segs[0], wd * 1.5, '#4a3520'); stroke(segs[0], wd, '#c9a56a'); spot(dots[0], wd * 0.75, '#4a3520'); spot(dots[0], wd * 0.5, '#c9a56a');
       stroke(segs[1], wd * 2.1, '#2e2114'); stroke(segs[1], wd * 1.4, '#8a6238'); stroke(segs[1], wd * 0.35, '#c79d63'); spot(dots[1], wd, '#8a6238');
-      stroke(segs[2], wd * 1.1, 'rgba(250,236,200,.9)', [wd * 0.2, wd * 2.2]); spot(dots[2], wd * 0.45, 'rgba(250,236,200,.9)');
+      g.lineCap = 'butt'; stroke(segs[2], wd * 1.5, 'rgba(30,16,10,.75)'); stroke(segs[2], wd * 0.9, '#e0563f', [wd * 1.1, wd * 0.9]); g.lineCap = 'round'; spot(dots[2], wd * 0.75, 'rgba(30,16,10,.75)'); spot(dots[2], wd * 0.5, '#e0563f');
     }
     for (const t of fk.towns) {
       const nb = 3 + t.size * 2, R = 1.1 + t.size * 0.28;
@@ -69,7 +69,7 @@ export class Fauna {
   }
   fogLayer() {
     const { o } = this; if (!o.seen) return; const N = o.W * o.H;
-    this.g.imageSmoothingEnabled = true; this.sheet('fogC', 0.4, d => { for (let i = 0; i < N; i++) { const q = i * 4; d[q] = 16; d[q + 1] = 17; d[q + 2] = 15; d[q + 3] = o.seen[i] ? 0 : 255; } });
+    this.g.imageSmoothingEnabled = true; this.sheet('fogC', 0.4, d => { for (let i = 0; i < N; i++) { const q = i * 4; d[q] = 16; d[q + 1] = 17; d[q + 2] = 15; d[q + 3] = o.seen[i] ? 0 : 150; /* a veil, not a wall: unexplored land can be read and reshaped, but not built on */ } });
   }
   // City bars: size in a box, name beside it, one pip for each good the town needs.
   townLabels() {

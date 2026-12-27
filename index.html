@@ -101,7 +101,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 #dock{padding:0;width:min(calc(100vw - 16px),460px)}
 #quest{display:block;width:100%;text-align:left;padding:8px 12px 8px;font-size:13.5px;line-height:1.34;font-weight:500;min-height:0;border-radius:0;border-bottom:1px solid rgba(184,154,85,.28)}
 #quest[hidden],.away #quest,.world #quest,.book #quest{display:none}
-#quest b{color:#c9a55c;font-size:12.5px;margin-right:7px}
+#questw{display:block}#questw b{display:block;color:#e9c97a;font-size:15px;margin-bottom:2px}#questw>span{display:block;padding-left:12px;position:relative;color:#d9cda6}#questw>span::before{content:'';position:absolute;left:1px;top:.55em;width:4px;height:4px;background:#c9a55c;transform:rotate(45deg)}#questw .chip{margin:1px 0;border:0;padding:0;height:auto;background:none;font-weight:500}#questw .chip.full{color:#7fc35a}
 #hint{padding:6px 12px 0;font-size:12.5px;display:flex;justify-content:space-between;gap:10px;color:#b9ab84}#hint b{color:#e9c97a;font-weight:600}
 #tools{padding:4px}#tools button[hidden]{display:none}#tools button{font-size:14px;padding:0 2px}
 #card{border-bottom:1px solid rgba(184,154,85,.28);padding:6px 4px 6px 12px}
@@ -138,7 +138,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 <div id="right"><div id="undobox" class="pane" hidden><button id="undo">Undo</button></div><div id="comparebox" class="pane"><button id="compare">Before</button></div><div class="pane"><button id="lifebtn" aria-pressed="false">Advisors</button></div></div>
 <section id="book" class="pane" aria-label="Advisors" hidden><header><h2>Advisors</h2><button id="bookx">Close</button></header><div id="goal" hidden><div><b id="goalt"></b><b id="goaln"></b></div><div id="goalbar"><i></i></div><p id="goalw"></p><button id="goalgo" hidden>Choose a valley</button></div><h3 id="townsh">Towns</h3><div id="towns"></div><h3>Wildlife</h3><div id="kinds"></div><h3>Chronicle</h3><div id="log"></div></section>
 <div id="dock" class="pane">
-  <button id="quest" hidden><b>Advisor</b><span id="questw"></span></button>
+  <button id="quest" hidden><span id="questw"></span></button>
   <div id="card" role="status" hidden><div><b id="cardt"></b><div id="cards"></div><p id="cardw"></p></div><button id="follow" aria-pressed="false">Follow</button><button id="cardx" aria-label="Close">Close</button></div>
   <div id="timebar"><input id="time" type="range" min="0" max="1" value="1" step="1" aria-label="Look back in time"></div>
   <div id="hint"><b id="hintl"></b><span id="hintr"></span></div>
@@ -149,6 +149,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 <section id="pick" class="pane" aria-label="Open a new valley" hidden><h2>The charter is met</h2><p>A town of size and a strong salmon run. Pick a valley to open.</p><button id="pickup"><b>Upstream</b><span>Steep, stony, quick water. Shapes the channels and gravel that reach you.</span></button><button id="pickdown"><b>Downstream</b><span>Flat, wet, slow water. Lives with whatever you send it.</span></button><button id="picklater">Later</button></section>
 <div id="bar"></div>
 <div id="stopbox" class="pane"><button id="stop">Stop here</button></div>
-<script type="module" src="main.js?v=5"></script>
+<script type="module" src="main.js?v=6"></script>
 </body>
 </html>
