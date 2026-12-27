@@ -1,5 +1,6 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=4';
+import { spine } from './life.js?v=5';
+import { stamp, BAD, DIM } from './signs.js?v=5';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -81,8 +82,10 @@ export class Fauna {
       g.fillStyle = '#fff6dc'; g.textAlign = 'center'; g.fillText(String(t.size), x0 + 9, Y + 9.5); g.textAlign = 'left'; g.fillText(t.name, x0 + 24, Y + 9.5);
       // growth: the bar under the name fills green toward the next size, red toward losing one
       const gp = Math.max(-1, Math.min(1, t.g || 0)); g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y + 19, w + 2, 4); g.fillStyle = gp >= 0 ? '#7fc35a' : '#e0563f'; g.fillRect(x0, Y + 20, w * Math.abs(gp), 2);
-      const on = o.goods || [2], cols = ['#e9c046', '#6fae4c', '#5aa7e0']; let px = X - (on.length - 1) * 7;
-      for (const k of on) { const ok = t.has[k] >= Math.max(0, t.tot + 1 - [2, 3, 0][k] * (t.nt || 1)); g.beginPath(); g.arc(px, Y + 31, 4.5, 0, TAU); g.fillStyle = 'rgba(20,16,10,.8)'; g.fill(); g.beginPath(); g.arc(px, Y + 31, 3.2, 0, TAU); if (ok) { g.fillStyle = cols[k]; g.fill(); } else { g.strokeStyle = cols[k]; g.lineWidth = 1.4; g.stroke(); } px += 14; }
+      // the same signs as the town card: coloured when there is enough for the next size, grey when not yet, red when the town is going short
+      const on = o.goods || [2], ids = ['grain', 'timber', 'fish'], off = [2, 3, 0], nt = t.nt || 1; let px = X - (on.length - 1) * 9;
+      g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(px - 10, Y + 24, on.length * 18 + 2, 18);
+      for (const k of on) { const want = Math.max(0, t.tot + 1 - off[k] * nt), now = Math.max(0, t.tot - off[k] * nt); stamp(g, ids[k], px, Y + 33, 14, t.has[k] < now - 0.25 ? BAD : t.has[k] >= want ? undefined : DIM); px += 18; }
     }
   }
   groups() { return { fish: [...this.fish, ...this.run], heron: this.herons, beaver: this.beavers, deer: this.deer, wolf: this.wolves }; }

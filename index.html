@@ -115,6 +115,11 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 #towns>button{width:100%;text-align:left;display:grid;grid-template-columns:26px 1fr;gap:8px;padding:6px 0;min-height:44px;align-items:center}
 #towns i{font-style:normal;background:#8c2f22;color:#fff6dc;width:22px;height:22px;display:grid;place-items:center;border:1px solid #e8d9ad;font-weight:700;font-size:13px}
 #towns span{display:block;font-size:13px;color:#b9ab84}
+.chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 7px 0 5px;margin:5px 5px 0 0;border:1px solid var(--c);border-radius:3px;color:var(--c);font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;vertical-align:middle}
+.chip svg{width:15px;height:15px;fill:currentColor}.chip.full{background:var(--c);color:#17140d}.chip.starve{background:rgba(224,86,63,.16)}.chip:empty,.chip:has(svg:only-child){padding:0 4px}
+#cardt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#cardt i{font-style:normal;background:#8c2f22;color:#fff6dc;width:22px;height:22px;display:grid;place-items:center;border:1px solid #e8d9ad;font-weight:700;font-size:13px}
+#cardt .chip{margin:0;border:0;padding:0;font-size:13px}#card.town p{margin-top:6px;font-size:13px}
+#towns span{display:block}#towns .chip{margin-top:3px}
 #bar{background:#c9a55c}input[type=range]{accent-color:#c9a55c}
 </style>
 </head>
@@ -134,7 +139,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 <section id="book" class="pane" aria-label="Advisors" hidden><header><h2>Advisors</h2><button id="bookx">Close</button></header><div id="goal" hidden><div><b id="goalt"></b><b id="goaln"></b></div><div id="goalbar"><i></i></div><p id="goalw"></p><button id="goalgo" hidden>Choose a valley</button></div><h3 id="townsh">Towns</h3><div id="towns"></div><h3>Wildlife</h3><div id="kinds"></div><h3>Chronicle</h3><div id="log"></div></section>
 <div id="dock" class="pane">
   <button id="quest" hidden><b>Advisor</b><span id="questw"></span></button>
-  <div id="card" role="status" hidden><div><b id="cardt"></b><p id="cardw"></p></div><button id="follow" aria-pressed="false">Follow</button><button id="cardx" aria-label="Close">Close</button></div>
+  <div id="card" role="status" hidden><div><b id="cardt"></b><div id="cards"></div><p id="cardw"></p></div><button id="follow" aria-pressed="false">Follow</button><button id="cardx" aria-label="Close">Close</button></div>
   <div id="timebar"><input id="time" type="range" min="0" max="1" value="1" step="1" aria-label="Look back in time"></div>
   <div id="hint"><b id="hintl"></b><span id="hintr"></span></div>
   <div class="row" id="tools"><button data-tool="look" data-stage="0">Look</button><button data-tool="town" data-stage="0">Town</button><button data-tool="road" data-stage="1" hidden>Road</button><button data-tool="dig" data-stage="3" hidden>Dig</button><button data-tool="raise" data-stage="3" hidden>Raise</button><button data-tool="plant" data-stage="3" hidden>Plant</button></div>
@@ -144,6 +149,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 <section id="pick" class="pane" aria-label="Open a new valley" hidden><h2>The charter is met</h2><p>A town of size and a strong salmon run. Pick a valley to open.</p><button id="pickup"><b>Upstream</b><span>Steep, stony, quick water. Shapes the channels and gravel that reach you.</span></button><button id="pickdown"><b>Downstream</b><span>Flat, wet, slow water. Lives with whatever you send it.</span></button><button id="picklater">Later</button></section>
 <div id="bar"></div>
 <div id="stopbox" class="pane"><button id="stop">Stop here</button></div>
-<script type="module" src="main.js?v=4"></script>
+<script type="module" src="main.js?v=5"></script>
 </body>
 </html>

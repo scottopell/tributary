@@ -1,7 +1,7 @@
 // People. You found towns and draw roads; whether anyone stays is up to the valley.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const FT = 100; // steps between updates
-export { TOWN as CHARTER } from './life.js?v=4';
+export { TOWN as CHARTER } from './life.js?v=5';
 export const GOODS = ['grain', 'timber', 'fish'];
 const UNIT = { grain: 40, timber: 16, fish: 5 }; // how much land, wood or fish keeps one size of town
 const BRIDGE = 3, REACH0 = 36, REACH1 = 14, WORK = 4, YARD = 6, MAXSIZE = 9;
@@ -196,13 +196,20 @@ export class Folk {
 }
 
 // Plain words for a tapped town or road.
+// A town in a form that can be drawn: its trend, and for each good what it has against what the next size needs.
+export function reading(folk, t) {
+  const on = active(folk.s.stage), nt = t.nt || 1;
+  const goods = on.map(k => { const have = Math.floor(t.has[k] + 0.05), want = need(t.tot + 1, nt, k), now = need(t.tot, nt, k); return { id: GOODS[k], have, want, state: t.has[k] < now - 0.25 ? 'starve' : t.has[k] >= want ? 'full' : 'want' }; });
+  const trend = t.wet > 2 ? 'flood' : t.lack ? 'shrink' : goods.every(g => g.state === 'full') ? 'grow' : 'hold';
+  return { name: t.name, size: t.size, trend, goods, joined: nt > 1 ? nt : 0, g: t.g || 0 };
+}
 export function words(folk, x, y) {
   const s = folk.s, t = folk.townAt(x, y, 4);
   if (t) {
     const on = active(s.stage), nt = t.nt || 1, cap = v => v[0].toUpperCase() + v.slice(1);
     const fix = { grain: 'Bring more meadow within reach of its roads. Ground a flood has silted grows most.', timber: 'Bring a stand of grown trees within reach of its roads.', fish: t.dock ? 'The river needs more fish: deep, shaded, clear water.' : 'Run a road down to the water.' };
     const have = cap(on.map(k => `${GOODS[k]} ${Math.floor(t.has[k] + 0.05)}`).join(', ')), next = on.map(k => `${GOODS[k]} ${need(t.tot + 1, nt, k)}`).filter(v => !v.endsWith(' 0')).join(', ');
-    return { t: `${t.name}, size ${t.size}`, w: `Has ${have.toLowerCase()}. Next size needs ${next}.${nt > 1 ? ` Shared among ${nt} joined towns.` : ''} ${t.wet > 2 ? 'Under water. People are leaving.' : t.lack ? `Shrinking: short of ${t.short}. ${fix[t.short]}` : t.short ? fix[t.short] : 'Growing.'}` };
+    return { t: `${t.name}, size ${t.size}`, town: reading(folk, t), w: t.wet > 2 ? 'Under water. Raise the ground or wait for the river to fall.' : t.short ? fix[t.short] : 'Has all it needs for the next size.' };
   }
   const k = folk.roadAt(x, y, 1.6); if (k < 0) return null;
   const bad = s.rw[k] < 0.5;

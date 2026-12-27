@@ -1,12 +1,13 @@
-import { Sim, SCENES } from './sim.js?v=4';
-import { Renderer } from './render.js?v=4';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=4';
-import { climate, YEAR } from './climate.js?v=4';
-import { Fauna } from './fauna.js?v=4';
-import { report, GOAL } from './life.js?v=4';
-import { ground } from './inspect.js?v=4';
-import { words, active } from './folk.js?v=4';
-import { TOWN } from './life.js?v=4';
+import { Sim, SCENES } from './sim.js?v=5';
+import { Renderer } from './render.js?v=5';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=5';
+import { climate, YEAR } from './climate.js?v=5';
+import { Fauna } from './fauna.js?v=5';
+import { report, GOAL } from './life.js?v=5';
+import { ground } from './inspect.js?v=5';
+import { words, active, reading } from './folk.js?v=5';
+import { SIGNS, chip, icon } from './signs.js?v=5';
+import { TOWN } from './life.js?v=5';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
@@ -353,8 +354,10 @@ function card(f, life) {
     r = fw ? fw : rock ? { t: 'Rock', w: 'Water speeds up around it and digs beside it.' } : den ? { t: 'Beaver lodge', w: `Home to ${den.fam}.` }
       : ground(sim, f, i, !view, old, c && `${SEASONS[c.season].toLowerCase()}, year ${c.year + 1}`, life ? [...life.bv.map(b => b.dam).filter(Boolean), ...life.old] : []);
   }
-  const key = r.t + r.w + sel.follow; if (key === cardKey) return; cardKey = key;
-  $('#cardt').textContent = r.t; $('#cardw').textContent = r.w; $('#follow').textContent = sel.follow ? 'Following' : 'Follow'; $('#follow').setAttribute('aria-pressed', !!sel.follow);
+  const key = r.t + r.w + sel.follow + (r.town ? JSON.stringify(r.town) : ''); if (key === cardKey) return; cardKey = key;
+  $('#cardt').textContent = r.t; $('#cardw').textContent = r.w; $('#cards').replaceChildren(); $('#card').classList.toggle('town', !!r.town);
+  if (r.town) { const T = r.town; $('#cardt').replaceChildren(el('i', String(T.size)), T.name, chip(T.trend, SIGNS[T.trend].word)); $('#cards').append(...T.goods.map(g => chip(g.id, `${g.have}/${g.want}`, g.state)), ...(T.joined ? [chip('link', T.joined)] : [])); }
+  $('#follow').textContent = sel.follow ? 'Following' : 'Follow'; $('#follow').setAttribute('aria-pressed', !!sel.follow);
 }
 // From the wildlife list straight to the animal.
 function visit(kind) {
@@ -457,7 +460,7 @@ function wildlife(s) {
   const key = JSON.stringify([report(s, scene === 'plain'), s?.log, fs?.towns, world && !view && [goal().now, goal().k, canOpen(), here]]); if (key === bookKey) return; bookKey = key; // rebuilding under a finger would eat the tap
   $('#kinds').replaceChildren(...report(s, scene === 'plain').map(([k, n, why]) => { const d = el('button', ''); d.append(el('b', k), el('i', n), el('span', why)); if (n === 'None') { d.className = 'none'; d.disabled = true; } d.onclick = () => { $('#lifebtn').click(); k === 'Geese' ? goWorld() : visit(ROWS[k]); }; return d; }));
   const on = active(fs?.stage || 0), gname = ['grain', 'timber', 'fish'];
-  $('#towns').replaceChildren(...(fs?.towns.length ? fs.towns.map(t => { const d = el('button', ''), b = el('div', ''); b.append(el('b', t.name), el('span', on.map(k => `${gname[k]} ${Math.floor(t.has[k] + 0.05)}`).join(', ') + (t.lack ? `. Shrinking: short of ${t.short}.` : t.short ? `. To grow: more ${t.short}.` : '. Growing.'))); d.append(el('i', String(t.size)), b); d.onclick = () => { $('#lifebtn').click(); flyTo(cam.home * 2.4, t.x, t.y); choose({ x: t.x, y: t.y }); setTool('look'); choose({ x: t.x, y: t.y }); }; return d; }) : [el('p', 'No towns yet.')]));
+  $('#towns').replaceChildren(...(fs?.towns.length ? fs.towns.map(t => { const d = el('button', ''), b = el('div', ''), T = reading(sim.folk, t), row = el('span', ''); row.append(chip(T.trend, null), ...T.goods.map(g => chip(g.id, `${g.have}/${g.want}`, g.state))); b.append(el('b', t.name), row); d.append(el('i', String(t.size)), b); d.onclick = () => { $('#lifebtn').click(); flyTo(cam.home * 2.4, t.x, t.y); choose({ x: t.x, y: t.y }); setTool('look'); choose({ x: t.x, y: t.y }); }; return d; }) : [el('p', 'No towns yet.')]));
   const gb = $('#goal'); gb.hidden = !world || !!view || (fs?.stage || 0) < 4;
   if (!gb.hidden) {
     const g = goal(), done = opened().length === 3, ready = canOpen(), where = g.k === here ? '' : ` (${TITLE[g.k].toLowerCase()})`;
