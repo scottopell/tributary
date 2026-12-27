@@ -1,7 +1,7 @@
 // People. You found towns and draw roads; whether anyone stays is up to the valley.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const FT = 100; // steps between updates
-export { TOWN as CHARTER } from './life.js?v=3';
+export { TOWN as CHARTER } from './life.js?v=4';
 export const GOODS = ['grain', 'timber', 'fish'];
 const UNIT = { grain: 40, timber: 16, fish: 5 }; // how much land, wood or fish keeps one size of town
 const BRIDGE = 3, REACH0 = 36, REACH1 = 14, WORK = 4, YARD = 6, MAXSIZE = 9;

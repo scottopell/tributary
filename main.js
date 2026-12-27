@@ -1,12 +1,12 @@
-import { Sim, SCENES } from './sim.js?v=3';
-import { Renderer } from './render.js?v=3';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=3';
-import { climate, YEAR } from './climate.js?v=3';
-import { Fauna } from './fauna.js?v=3';
-import { report, GOAL } from './life.js?v=3';
-import { ground } from './inspect.js?v=3';
-import { words, active } from './folk.js?v=3';
-import { TOWN } from './life.js?v=3';
+import { Sim, SCENES } from './sim.js?v=4';
+import { Renderer } from './render.js?v=4';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=4';
+import { climate, YEAR } from './climate.js?v=4';
+import { Fauna } from './fauna.js?v=4';
+import { report, GOAL } from './life.js?v=4';
+import { ground } from './inspect.js?v=4';
+import { words, active } from './folk.js?v=4';
+import { TOWN } from './life.js?v=4';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
@@ -539,7 +539,7 @@ function frame() {
     world: !!world, oy: world ? off() : 0, murk, sky, rain: Math.max(sky.rain, called), q: [q, q, qOut] }, cam, performance.now() / 1000, rocks, brush, seg, outside() ? 0 : n);
   const wild = view ? view.life : sim.life.s, far = !!outside();
   if (away) fauna.draw({ s: null }, 0, 0);
-  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: far && world ? plots() : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, silt: sim.silt, mark: !view && (tool === 'road' || tool === 'town') ? sim.mark : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
+  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: far && world ? plots() : null, open: world ? opened().map(k => SLOT[k] - off()) : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, silt: sim.silt, mark: !view && (tool === 'road' || tool === 'town') ? sim.mark : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
   last0 = t0; if (!away) { arrive(); card(f, wild); undoable(); quest(); } wildlife(wild); readouts(sky, q);
   drawMap(f);
 }

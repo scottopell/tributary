@@ -1,5 +1,5 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=3';
+import { spine } from './life.js?v=4';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -14,10 +14,10 @@ export class Fauna {
     if (this.used) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); this.used = false; }
     if (!o.s) return; this.used = true;
     this.o = o; this.t = t; this.dt = o.moving ? Math.min(0.05, dt) : 0; this.d = d; this.w = w; this.h = h;
-    if (o.world) { this.folkLayer(); this.fogLayer(); this.plots(); this.geese(); this.migrate(); return; }
+    if (o.world) { this.folkLayer(); this.fogLayer(); this.shroud(0.62); this.plots(); this.geese(); this.migrate(); return; }
     if (!this.spots || t - this.spotT > 1.5) this.look();
     this.tracks(); this.folkLayer(); this.dams(); this.swim(); this.salmon(); this.beaver(); this.graze(); this.hunt(); this.g.globalAlpha = 1; this.wade(); if (!o.big) this.migrate();
-    this.fogLayer(); this.townLabels();
+    this.fogLayer(); this.shroud(1); this.townLabels();
     if (o.sel) this.mark(o.sel.x, o.sel.y, o.sel.r);
   }
   // ---- towns, roads, fields and fog ----
@@ -59,6 +59,13 @@ export class Fauna {
     }
   }
   // What nobody has seen yet stays dark.
+  // Land nobody has settled lies under a shroud: solid up close, thinner on the world map. Settled valleys carry their own fog.
+  shroud(a) {
+    const { g, o, d } = this; if (!o.open || !o.seen) return; g.setTransform(d, 0, 0, d, 0, 0); g.beginPath(); g.rect(0, 0, this.w, this.h);
+    const m = a < 1 ? 0 : 1.5; // up close, overlap the soft rim of the valley's own fog
+    for (const y of o.open) g.rect((m - o.cam.x) * o.k + this.w / 2, (y + m - o.cam.y) * o.k + this.h / 2, (o.W - 2 * m) * o.k, (o.H - 2 * m) * o.k);
+    g.fillStyle = `rgba(16,17,15,${a})`; g.fill('evenodd');
+  }
   fogLayer() {
     const { o } = this; if (!o.seen) return; const N = o.W * o.H;
     this.g.imageSmoothingEnabled = true; this.sheet('fogC', 0.4, d => { for (let i = 0; i < N; i++) { const q = i * 4; d[q] = 16; d[q + 1] = 17; d[q + 2] = 15; d[q + 3] = o.seen[i] ? 0 : 255; } });
@@ -90,8 +97,6 @@ export class Fauna {
   // Valleys on the big map: yours outlined, ones you could open dashed.
   plots() {
     const { g, o, d } = this;
-    // Land nobody has settled lies under a shroud; settled valleys carry their own fog.
-    if (o.plots) { g.setTransform(d, 0, 0, d, 0, 0); g.beginPath(); g.rect(0, 0, this.w, this.h); for (const p of o.plots) if (p.state === 'open') g.rect((0 - o.cam.x) * o.k + this.w / 2, (p.y - o.cam.y) * o.k + this.h / 2, o.W * o.k, o.H * o.k); g.fillStyle = 'rgba(16,17,15,.62)'; g.fill('evenodd'); }
     for (const p of o.plots || []) {
       const X = (0 - o.cam.x) * o.k + this.w / 2, Y = (p.y - o.cam.y) * o.k + this.h / 2, W = o.W * o.k, H = o.H * o.k; g.setTransform(d, 0, 0, d, 0, 0);
       g.globalAlpha = p.state === 'shut' ? 0.45 : 0.95; g.setLineDash(p.state === 'open' ? [] : [6, 5]); g.strokeStyle = '#fff7df'; g.lineWidth = p.here ? 2.5 : 1.5; g.strokeRect(X, Y, W, H); g.setLineDash([]);
