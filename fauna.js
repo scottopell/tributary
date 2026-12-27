@@ -1,6 +1,6 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=10';
-import { stamp, BAD, DIM } from './signs.js?v=10';
+import { spine } from './life.js?v=11';
+import { stamp, BAD, DIM } from './signs.js?v=11';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -100,7 +100,7 @@ export class Fauna {
       // growth: the bar under the name fills green toward the next size, red toward losing one
       const gp = Math.max(-1, Math.min(1, t.g || 0)); g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y + 19, w + 2, 4); g.fillStyle = gp >= 0 ? '#7fc35a' : '#e0563f'; g.fillRect(x0, Y + 20, w * Math.abs(gp), 2);
       // the same signs as the town card: coloured when there is enough for the next size, grey when not yet, red when the town is going short
-      const on = o.goods || [2], ids = ['grain', 'timber', 'fish', 'stone', 'salt'], off = [2, 3, 0, 4, 6], nt = t.nt || 1; let px = X - (on.length - 1) * 9;
+      const on = o.goods || [2], ids = ['grain', 'timber', 'fish', 'stone', 'salt'], off = [2, 3, 0, 5, 6], nt = t.nt || 1; let px = X - (on.length - 1) * 9;
       g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(px - 10, Y + 24, on.length * 18 + 2, 18);
       for (const k of on) { const want = Math.max(0, t.tot + 1 - off[k] * nt), now = Math.max(0, t.tot - off[k] * nt); stamp(g, ids[k], px, Y + 33, 14, t.has[k] < now - 0.25 ? BAD : t.has[k] >= want ? undefined : DIM); px += 18; }
     }

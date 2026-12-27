@@ -1,7 +1,6 @@
 // People. You found towns and draw roads; whether anyone stays is up to the valley.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const FT = 100; // steps between updates
-export { TOWN as CHARTER } from './life.js?v=10';
 export const GOODS = ['grain', 'timber', 'fish', 'stone', 'salt']; // stone and salt come only by trade
 const UNIT = { grain: 40, timber: 16, fish: 5 }; // how much land, wood or fish keeps one size of town
 const BRIDGE = 3, REACH0 = 36, REACH1 = 14, WORK = 4, YARD = 6, MAXSIZE = 9, QUAY = 16; // QUAY: how far a neighbour's own landing reaches to boat water
@@ -10,11 +9,11 @@ const NAMES = ['Alder Ford', 'Mill Reach', 'Stonewater', 'Otter Bank', 'Greywill
   'Lantern Quay', 'Pikehurst', 'Old Staithe', 'Wrenfield', 'Gravelly', 'Cress Bridge', 'Burdock', 'Teal Hollow'];
 const blank = seed => ({ v: 1, r: seed | 0, towns: [], far: [], rc: [], rw: [], rb: [], id: 0, stage: 0 });
 // The game opens up a step at a time. Each stage adds one thing to think about.
-//   0 nothing yet · 1 a town: roads, fish · 2 size 2: grain · 3 size 3: timber, shaping the land · 4 size 4: more towns, the charter
-// Each good starts to matter one size later than the last: fish from the start, grain from size 3, timber from size 4.
-const OFF = [2, 3, 0, 4, 6]; // stone from size 5, salt from size 7
+//   0 settle · 1 fish, roads · 2 grain, moving earth · 3 timber, planting · 4 a second town · 5 stone, boats · 6 salt · 7 the whole river
+// A good first shows at the stage before the size that needs it, so there is one size in which to learn it.
+const OFF = [2, 3, 0, 5, 6]; // grain for size 3, timber for 4, stone for 6, salt for 7
 export const need = (tot, towns, g) => Math.max(0, tot - OFF[g] * towns);
-export const active = stage => stage >= 6 ? [0, 1, 2, 3, 4] : stage >= 4 ? [0, 1, 2, 3] : stage >= 3 ? [0, 1, 2] : stage === 2 ? [0, 2] : [2];
+export const active = stage => stage >= 6 ? [0, 1, 2, 3, 4] : stage >= 5 ? [0, 1, 2, 3] : stage >= 3 ? [0, 1, 2] : stage === 2 ? [0, 2] : [2];
 
 export class Folk {
   constructor(sim) {
@@ -167,11 +166,11 @@ export class Folk {
         if (t.wet > 2) { t.g -= 1 / 24; t.why = 'flood'; }
       }
       const grow = list.find(t => t.size < MAXSIZE && !(t.wet > 2)), big = list[list.length - 1];
-      if (on.every(g => n.has[g] >= need(n.tot + 1, nt, g)) && grow) { grow.g += 1 / 36; for (const t of list) if (t !== grow && t.g < 0 && !(t.wet > 2)) t.g = Math.min(0, t.g + 1 / 36); }
+      if (on.every(g => n.has[g] >= need(n.tot + 1, nt, g)) && grow) { grow.g += 1 / 100; /* about one size a year: one lesson per turn of the seasons */ for (const t of list) if (t !== grow && t.g < 0 && !(t.wet > 2)) t.g = Math.min(0, t.g + 1 / 36); }
       else if (lack !== undefined && big.size > 1) { big.g -= 1 / 70; big.why = GOODS[lack]; }
       else for (const t of list) if (!(t.wet > 2)) t.g -= Math.sign(t.g) * Math.min(Math.abs(t.g), 1 / 60);
       for (const t of list) {
-        if (t.g >= 1) { t.size++; t.g = 0; this.tell(`${t.name} grew to size ${t.size}.`); if (s.stage < 6 && t.size > s.stage) s.stage = t.size; }
+        if (t.g >= 1) { t.size++; t.g = 0; this.tell(`${t.name} grew to size ${t.size}.`); if (s.stage < 7 && t.size > s.stage) s.stage = t.size; }
         else if (t.g <= -1) { t.g = 0; if (t.size > 1) { t.size--; this.tell(t.why === 'flood' ? `${t.name} shrank to size ${t.size}: flooded out.` : `${t.name} shrank to size ${t.size}: short of ${t.why}.`); } }
       }
       // What they take: wood from the stands they work, fish from the river.
@@ -188,6 +187,8 @@ export class Folk {
       if (!linked && f.on && sim.step_ - (f.told || 0) > 3000) { f.told = sim.step_; this.tell(`The way to ${f.name} is cut.`); }
       f.on = linked ? 1 : 0;
     }
+    // The end the game points at: big towns, both neighbours trading, and a valley still wild enough for wolves.
+    if (!s.whole && this.best() >= 7 && s.far.length && s.far.every(f => f.net && f.size) && sim.life.s.wolf) { s.whole = sim.step_; this.tell('The river is whole: towns, trade and wolves together.'); }
   }
 
   // Who is joined to whom, and what each joined group can draw on. Roads join; so does water deep enough for boats.
@@ -216,7 +217,7 @@ export class Folk {
       const c = shore(o.x, o.y, 8); if (c) land[R + t] = 1; for (const l of this.waters(o.x, o.y, 8).keys()) join(R + t, R + T + F + l);
     }
     for (let t = 0; t < F; t++) {
-      const o = s.far[t]; let gd = 9; o.gate = null; if (!o.size || s.stage < 4) continue; // traders take notice once you have a town of size 4
+      const o = s.far[t]; let gd = 9; o.gate = null; if (!o.size || s.stage < 5) continue; // traders take notice once you have a town of size 5
       for (let j = -3; j <= 3; j++) for (let d = -3; d <= 3; d++) { const q = map[(o.y + j) * W + o.x + d] - 1; if (q >= 0 && s.rw[q] >= 0.5 && Math.hypot(j, d) < 3.6) { join(R + T + t, q); if (Math.hypot(j, d) < gd) { gd = Math.hypot(j, d); o.gate = [o.x + d, o.y + j]; } } }
       for (const l of this.waters(o.x, o.y, QUAY).keys()) join(R + T + t, R + T + F + l);
     }
@@ -286,7 +287,7 @@ export function words(folk, x, y) {
     return { t: `${t.name}, size ${t.size}`, town: reading(folk, t), w: t.wet > 2 ? 'Under water. Raise the ground or wait for the river to fall.' : t.short ? fix[t.short] : 'Has all it needs for the next size.' };
   }
   const f = folk.farAt(x, y, 4);
-  if (f) { const linked = !!f.net && f.size > 0; return { t: f.name, far: { name: f.name, size: f.size, trend: f.wet > 6 ? 'flood' : linked && f.size < 6 ? 'grow' : !linked && f.size > 2 ? 'shrink' : 'hold', good: GOODS[f.good], linked }, w: !f.size ? 'Abandoned: flooded out. Keep the ground dry and people come back.' : linked ? `Sends your towns ${GOODS[f.good]}: as much as its size. It grows on the trade.` : 'No way through yet. Join it to a town by road, or by water deep enough for boats.' }; }
+  if (f) { const linked = !!f.net && f.size > 0; return { t: f.name, far: { name: f.name, size: f.size, trend: f.wet > 6 ? 'flood' : linked && f.size < 6 ? 'grow' : !linked && f.size > 2 ? 'shrink' : 'hold', good: GOODS[f.good], linked, early: s.stage < 5 }, w: s.stage < 5 ? `Traders in ${GOODS[f.good]}. They deal with a town of size 5.` : !f.size ? 'Abandoned: flooded out. Keep the ground dry and people come back.' : linked ? `Sends your towns ${GOODS[f.good]}: as much as its size. It grows on the trade.` : 'No way through yet. Join it to a town by road, or by water deep enough for boats.' }; }
   const k = folk.roadAt(x, y, 1.6); if (k < 0) return null;
   const bad = s.rw[k] < 0.5, net = folk.nets?.[(folk.rnet?.[k] || 0) - 1];
   if (!bad) return { t: s.rb[k] ? 'Bridge' : 'Road', chips: net ? active(s.stage).map(g => [GOODS[g], Math.floor(net.has[g] + 0.05), 'plain']) : [], w: net ? `Serves ${net.towns.map(t => t.name).join(' and ')}. Totals are for all its roads.` : 'Idle: joins no town, so it gathers nothing. Bring it to within a few steps of a town.' };

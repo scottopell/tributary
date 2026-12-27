@@ -123,6 +123,15 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 #cardt .chip{margin:0;border:0;padding:0;font-size:13px}#card.town p{margin-top:6px;font-size:13px}
 #towns .chip{margin-top:3px}
 #bar{background:#c9a55c}input[type=range]{accent-color:#c9a55c}
+/* the ladder: one box per town size, lit as it is reached */
+#ladder{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0 2px}
+#ladder>div{display:grid;justify-items:center;gap:1px;padding:4px 0 3px;border:1px solid rgba(184,154,85,.3);border-radius:3px;font-size:10.5px;line-height:1.1;color:#8d8263;text-align:center}
+#ladder i{font-style:normal;font-weight:700;font-size:12px}#ladder svg{width:16px;height:16px;fill:currentColor}
+#ladder .done{color:#1a160e;background:#c9a55c;border-color:#c9a55c}#ladder .now{color:#e9c97a;border-color:#e9c97a}
+/* before the first town there is nothing to run or read */
+.s0 #sleep,.s0 #speed,.s0 #right{display:none}.s0 #more{margin-left:auto;border-left:0}
+@keyframes glow{50%{box-shadow:inset 0 0 0 2px #e9c97a;color:#e9c97a}}
+#tools .new{box-shadow:inset 0 0 0 1px #c9a55c;animation:glow 1.2s infinite}
 </style>
 </head>
 <body>
@@ -135,22 +144,20 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
   <button id="fresh">New land</button>
 </div>
 <div id="mapbox" class="pane"><canvas id="map" aria-label="Map of the whole valley. Drag to move the view."></canvas><button id="full">Full view</button></div>
-<div id="zoom" class="pane"><button id="worldbtn" aria-label="Show or leave the wider world">World</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button></div>
+<div id="zoom" class="pane"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button></div>
 <div id="note" class="pane" role="status"></div>
 <div id="right"><div id="undobox" class="pane" hidden><button id="undo">Undo</button></div><div id="comparebox" class="pane"><button id="compare">Before</button></div><div class="pane"><button id="lifebtn" aria-pressed="false">Advisors</button></div></div>
-<section id="book" class="pane" aria-label="Advisors" hidden><header><h2>Advisors</h2><button id="bookx">Close</button></header><div id="goal" hidden><div><b id="goalt"></b><b id="goaln"></b></div><div id="goalbar"><i></i></div><p id="goalw"></p><button id="goalgo" hidden>Choose a valley</button></div><h3 id="townsh">Towns</h3><div id="towns"></div><h3>Valley health</h3><div id="kinds"></div><h3>Chronicle</h3><div id="log"></div></section>
+<section id="book" class="pane" aria-label="Advisors" hidden><header><h2>Advisors</h2><button id="bookx">Close</button></header><div id="ladder" aria-label="What each town size brings"></div><h3 id="townsh">Towns</h3><div id="towns"></div><h3>River health</h3><div id="kinds"></div><h3>Chronicle</h3><div id="log"></div></section>
 <div id="dock" class="pane">
   <button id="quest" hidden><span id="questw"></span></button>
   <div id="card" role="status" hidden><div><b id="cardt"></b><div id="cards"></div><p id="cardw"></p></div><button id="follow" aria-pressed="false">Follow</button><button id="cardx" aria-label="Close">Close</button></div>
   <div id="timebar"><input id="time" type="range" min="0" max="1" value="1" step="1" aria-label="Look back in time"></div>
   <div id="hint"><b id="hintl"></b><span id="hintr"></span></div>
-  <div class="row" id="tools"><button data-tool="look" data-stage="0">Look</button><button data-tool="town" data-stage="0">Town</button><button data-tool="road" data-stage="1" hidden>Road</button><button data-tool="dig" data-stage="3" hidden>Dig</button><button data-tool="raise" data-stage="3" hidden>Raise</button><button data-tool="plant" data-stage="3" hidden>Plant</button></div>
-  <div id="stats"><div><b id="snow">None</b>Mountain snow</div><div><b id="river">Normal</b>River</div><div><b id="delta">0%</b>Delta growth</div></div>
+  <div class="row" id="tools"><button data-tool="look" data-stage="0">Look</button><button data-tool="town" data-stage="0">Town</button><button data-tool="road" data-stage="1" hidden>Road</button><button data-tool="dig" data-stage="2" hidden>Dig</button><button data-tool="raise" data-stage="2" hidden>Raise</button><button data-tool="plant" data-stage="3" hidden>Plant</button></div>
   <div class="row" id="past"><button id="play">Play</button><button id="fork">Restart here</button><button id="now" aria-pressed="true">Now</button></div>
 </div>
-<section id="pick" class="pane" aria-label="Open a new valley" hidden><h2>The charter is met</h2><p>A town of size and a strong salmon run. Pick a valley to open.</p><button id="pickup"><b>Upstream</b><span>Steep, stony, quick water. Shapes the channels and gravel that reach you.</span></button><button id="pickdown"><b>Downstream</b><span>Flat, wet, slow water. Lives with whatever you send it.</span></button><button id="picklater">Later</button></section>
 <div id="bar"></div>
 <div id="stopbox" class="pane"><button id="stop">Stop here</button></div>
-<script type="module" src="main.js?v=10"></script>
+<script type="module" src="main.js?v=11"></script>
 </body>
 </html>

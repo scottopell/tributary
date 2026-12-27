@@ -10,6 +10,7 @@ export const SIGNS = {
   hold: { word: 'Steady', color: '#c9b98c', d: 'M3 7h10v2.4H3z' },
   shrink: { word: 'Shrinking', color: '#e0563f', d: 'M8 13L2.5 4h11z' },
   flood: { word: 'Flooded', color: '#5aa7e0', d: 'M1 6c2-2 3-2 5 0s3 2 5 0 3-2 4 0v2.2c-1-2-2-2-4 0s-3 2-5 0-3-2-5 0z M1 11c2-2 3-2 5 0s3 2 5 0 3-2 4 0v2.2c-1-2-2-2-4 0s-3 2-5 0-3-2-5 0z' },
+  wolf: { word: 'Wolves', color: '#d9cda6', d: 'M2 1.5l3.6 3h4.8l3.6-3-.7 7L8 14.5 2.7 8.5z' },
   link: { word: 'Joined', color: '#c9b98c', d: 'M1.5 5.5h5v5h-5z M9.5 5.5h5v5h-5z M6.5 7.3h3v1.4h-3z' },
 };
 export const BAD = '#e0563f', DIM = '#a89a74';

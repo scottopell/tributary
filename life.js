@@ -181,7 +181,7 @@ export class Life {
   track(x, y, kind, a) { this.s.tr.push([+x.toFixed(1), +y.toFixed(1), kind, this.sim.step_, +a.toFixed(2)]); }
   herd(w) {
     const { s, sim } = this, { W, H, veg, reed, tree, h, moist } = sim; let d = s.deer;
-    if (!d) { if (this.forage > 0.28 && w.winter < 0.2 && sim.step_ > YEAR * 0.12 && this.rand() < 0.006) { const e = this.rand() < 0.5; s.deer = { n: 3 + this.rand() * 3 | 0, x: e ? 4 : W - 5, y: 40 + this.rand() * 130, gx: 60, gy: 100, stay: 0, fat: 0.6, scare: 0 }; this.first('deer'); } return; }
+    if (!d) { if (this.forage > 0.28 && w.winter < 0.2 && sim.step_ > YEAR * 0.12 && this.rand() < 0.006) { const e = this.rand() < 0.5; s.deer = { n: 3 + this.rand() * 3 | 0, x: e ? 4 : W - 5, y: H * (0.2 + this.rand() * 0.6), gx: 60, gy: 100, stay: 0, fat: 0.6, scare: 0 }; this.first('deer'); } return; }
     const wolf = s.wolf;
     if (d.stay <= 0) {
       let bs = -1e9; for (let k = 0; k < 34; k++) {
@@ -206,7 +206,7 @@ export class Life {
   }
   pack_(w) {
     const { s } = this, d = s.deer; let f = s.wolf;
-    if (!f) { if (d && s.many > 170 && this.rand() < 0.008) { s.wolf = f = { n: 3, x: this.rand() < 0.5 ? 4 : this.sim.W - 5, y: d.y > 100 ? 12 : 190, ate: 0, hunt: 0 }; this.first('wolf'); } return; }
+    if (!f) { if (d && s.many > 170 && this.rand() < 0.008) { s.wolf = f = { n: 3, x: this.rand() < 0.5 ? 4 : this.sim.W - 5, y: d.y > this.sim.H / 2 ? 12 : this.sim.H - 26, ate: 0, hunt: 0 }; this.first('wolf'); } return; }
     f.ate++; if (!d || d.n < 4 || f.ate > 520) { s.wolf = null; s.many = 0; this.tell('The wolves have moved on.'); return; }
     if (!f.hunt && this.rand() < 0.012) f.hunt = 90;
     const dx = d.x - f.x, dy = d.y - f.y, L = Math.hypot(dx, dy) || 1;

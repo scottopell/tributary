@@ -1,5 +1,5 @@
 // The painted land around the valleys: mountains above, river mouth and sea below.
-import { rng } from './sim.js?v=10';
+import { rng } from './sim.js?v=11';
 export const X0 = -220, Y0 = -364, GW = 280, GH = 497, CELL = 2, SEA = -1;
 export const TOP = 0, SLOT = { home: TOP }, PW = 120; // the live river starts at TOP and runs down from there
 const DY = 480, D0 = (DY - Y0) / CELL, DH = GH - D0; // delta rows
