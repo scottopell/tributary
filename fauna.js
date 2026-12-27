@@ -1,6 +1,6 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=8';
-import { stamp, BAD, DIM } from './signs.js?v=8';
+import { spine } from './life.js?v=9';
+import { stamp, BAD, DIM } from './signs.js?v=9';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -31,7 +31,12 @@ export class Fauna {
   folkLayer() {
     const { o, g } = this, fk = o.folk; if (!fk) return; const { W, H, f } = o, N = W * H;
     // worked meadow shows as fields; with a building tool in hand, ground that has flooded before shows blue
-    if (o.work || o.mark) this.sheet('fieldC', 0.6, d => { for (let i = 0; i < N; i++) { const q = i * 4; if (o.work && o.work[i]) { const dark = ((i / W | 0) + (i % W >> 1)) & 1; d[q] = dark ? 196 : 226; d[q + 1] = dark ? 158 : 190; d[q + 2] = dark ? 62 : 92; d[q + 3] = 120 + 90 * (o.silt ? o.silt[i] : 0); } else if (o.mark && o.mark[i] > 0.2 && f.h[i] < 0.05) { d[q] = 70; d[q + 1] = 140; d[q + 2] = 230; d[q + 3] = 70; } else d[q + 3] = 0; } });
+    // Each tool lights up what it is about: Town, where a town may stand; Raise, Dig and Plant, the banks (orange bare, green turfed); all of them, ground that has flooded (blue).
+    if (o.work || o.mark || o.bank || o.site) this.sheet('fieldC', 0.6, d => { for (let i = 0; i < N; i++) { const q = i * 4;
+      if (o.site && !o.site[i]) { d[q] = 14; d[q + 1] = 13; d[q + 2] = 10; d[q + 3] = f.h[i] > 0.05 ? 40 : 105; }
+      else if (o.bank && o.bank[i] && f.h[i] < 0.05) { const turf = f.veg[i] > 0.6; d[q] = turf ? 110 : 240; d[q + 1] = turf ? 215 : 140; d[q + 2] = turf ? 120 : 50; d[q + 3] = turf ? 95 : 150; }
+      else if (o.work && o.work[i]) { const dark = ((i / W | 0) + (i % W >> 1)) & 1; d[q] = dark ? 196 : 226; d[q + 1] = dark ? 158 : 190; d[q + 2] = dark ? 62 : 92; d[q + 3] = 120 + 90 * (o.silt ? o.silt[i] : 0); }
+      else if (o.mark && o.mark[i] > 0.2 && f.h[i] < 0.05) { d[q] = 70; d[q + 1] = 140; d[q + 2] = 230; d[q + 3] = 70; } else d[q + 3] = 0; } });
     const rc = fk.rc, n = rc.length;
     if (n) {
       if (this.roadKey !== rc || this.roadN !== n) { this.roadKey = rc; this.roadN = n; this.roadMap = new Map(rc.map((c, k) => [c, k])); }

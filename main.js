@@ -1,13 +1,13 @@
-import { Sim, SCENES } from './sim.js?v=8';
-import { Renderer } from './render.js?v=8';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=8';
-import { climate, YEAR, forecast } from './climate.js?v=8';
-import { Fauna } from './fauna.js?v=8';
-import { report, GOAL } from './life.js?v=8';
-import { ground } from './inspect.js?v=8';
-import { words, active, reading, Folk } from './folk.js?v=8';
-import { SIGNS, chip, icon } from './signs.js?v=8';
-import { TOWN } from './life.js?v=8';
+import { Sim, SCENES } from './sim.js?v=9';
+import { Renderer } from './render.js?v=9';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=9';
+import { climate, YEAR, forecast } from './climate.js?v=9';
+import { Fauna } from './fauna.js?v=9';
+import { report, GOAL } from './life.js?v=9';
+import { ground } from './inspect.js?v=9';
+import { words, active, reading, Folk } from './folk.js?v=9';
+import { SIGNS, chip, icon } from './signs.js?v=9';
+import { TOWN } from './life.js?v=9';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
@@ -192,6 +192,14 @@ const goHome = () => flyTo(cam.home), goWorld = () => flyTo(cam.min, X0 + GW * C
 const shifted = () => Math.abs(cam.x - sim.W / 2) > 4 || Math.abs(cam.y - sim.H / 2) > 4;
 const outside = () => world && cam.s < cam.home * 0.8;
 // The wider world stays off the table until a town is big enough to care about it (the charter, size 4).
+// With the Town tool in hand the map itself shows where a town may stand: 1 = buildable. Refreshed a few times a second.
+let siteMap = null, siteT = 0;
+function sites() {
+  const t = performance.now(), F = sim.folk, { W, H } = sim; if (siteMap && siteMap.length === W * H && t - siteT < 700) return siteMap;
+  siteT = t; if (!siteMap || siteMap.length !== W * H) siteMap = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) siteMap[y * W + x] = F.canTown(x, y) ? 0 : 1;
+  return siteMap;
+}
 Folk.all = () => Object.values(valleys).map(v => v.sim.folk);
 const wide = () => world && Object.values(valleys).some(v => v.sim.folk.s.stage >= 4);
 const toLand = (px, py) => { const d = canvas.width / innerWidth; return { x: (px * d - canvas.width / 2) / cam.s + cam.x, y: (py * d - canvas.height / 2) / cam.s + cam.y }; };
@@ -451,7 +459,7 @@ function quest() {
   $('#quest').hidden = !q; $('#questw').replaceChildren(...(q ? [el('b', q.h), ...q.s.map(v => { const d = el('span', ''); d.append(v); return d; })] : []));
   for (const b of document.querySelectorAll('[data-tool]')) { const hide = b.dataset.tool === 'town' ? !land || fk.canTown(-1, -1) === 'x' : +b.dataset.stage > st; if (b.hidden !== hide) b.hidden = hide; }
   $('#hintl').textContent = tool === 'road' ? `Road ${fk.used()} of ${fk.cap()}` : tool === 'town' ? `Towns ${s.towns.length} of ${Math.max(1, s.stage < 4 ? 1 : fk.allowed())}` : s.towns.length ? `${s.towns.length} town${s.towns.length > 1 ? 's' : ''}, largest ${fk.best()}` : 'No town yet';
-  $('#hintr').textContent = tool === 'road' ? 'crossing water costs 3' : tool === 'town' ? 'tap dry ground' : tool === 'look' ? 'drag to move, tap to inspect' : tool === 'dig' ? 'channel: leads water away' : tool === 'raise' ? 'bank: bare earth washes out' : 'on a bank: turf that holds it';
+  $('#hintr').textContent = tool === 'road' ? 'sign: gathered · ring: not yet' : tool === 'town' ? 'lit: can build · blue: floods' : tool === 'look' ? 'drag to move, tap to inspect' : tool === 'dig' ? 'blue: floods · orange: bare bank' : tool === 'raise' ? 'blue: floods · orange: bare bank' : 'orange: bank wants turf';
 }
 $('#lifebtn').onclick = () => { closeMenu(); choose(null); book.hidden = !book.hidden; bookT = 0; bookKey = ''; $('#lifebtn').setAttribute('aria-pressed', !book.hidden); document.body.classList.toggle('book', !book.hidden); };
 $('#goalgo').onclick = () => { $('#lifebtn').click(); offer(); };
@@ -549,7 +557,7 @@ function frame() {
     world: !!world, oy: world ? off() : 0, murk, sky, rain: Math.max(sky.rain, called), q: [q, q, qOut] }, cam, performance.now() / 1000, rocks, brush, seg, outside() ? 0 : n);
   const wild = view ? view.life : sim.life.s, far = !!outside();
   if (away) fauna.draw({ s: null }, 0, 0);
-  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: far && world ? plots() : null, open: world ? opened().map(k => SLOT[k] - off()) : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, net: view ? null : sim.folk.rnet, marks: !view && !far && (tool === 'road' || tool === 'town' || (sel && !sel.q)) ? sim.folk.marks : null, silt: sim.silt, mark: !view && (tool === 'road' || tool === 'town') ? sim.mark : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
+  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: far && world ? plots() : null, open: world ? opened().map(k => SLOT[k] - off()) : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, net: view ? null : sim.folk.rnet, marks: !view && !far && (tool === 'road' || tool === 'town' || (sel && !sel.q)) ? sim.folk.marks : null, silt: sim.silt, mark: !view && tool !== 'look' ? sim.mark : null, bank: !view && (tool === 'raise' || tool === 'plant' || tool === 'dig') ? sim.bank : null, site: !view && tool === 'town' ? sites() : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
   last0 = t0; if (!away) { arrive(); card(f, wild); undoable(); quest(); } wildlife(wild); readouts(sky, q);
   drawMap(f);
 }
