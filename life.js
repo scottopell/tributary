@@ -1,7 +1,8 @@
 // Animals. Nobody places them: they arrive where the land suits them and leave when it stops.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const TICK = 25; // steps between updates
-export const GOAL = { plain: 30, down: 30, up: 26 }; // salmon through in one autumn that open a new valley
+export const GOAL = { plain: 20, down: 20, up: 18 }; // salmon through in one autumn that, with a big enough town, open a new valley
+export const TOWN = { plain: 5, down: 5, up: 4 };
 const YEAR = 12000, DAMS = 3;
 const KIN = { fish: 'Fish are holding in the river.', heron: 'A heron has come to fish the shallows.', beaver: 'Beavers have moved in.', deer: 'Deer have come down to graze.', wolf: 'Wolves have followed the deer.', geese: 'Geese are wintering on the delta.' };
 const blank = seed => ({ v: 1, r: seed | 0, fish: 0, lim: '', run: 0, ran: -1, heron: 0, bv: [], old: [], wait: 60, deer: null, many: 0, wolf: null, geese: 0, seen: {}, log: [], tr: [], stump: [] });
@@ -57,7 +58,7 @@ export class Life {
       s.run = this.strength(); s.sum += s.run;
       if (s.run && s.open === 4) { if (!s.seen.run) { s.seen.run = 1; this.tell('Salmon are running up from the sea.'); } }
     } else {
-      if (s.tried) { s.got = Math.round(s.sum / s.tried); if (s.got >= GOAL[this.sim.scene] && !s.strong) { s.strong = w.year + 1; this.tell(`${s.got} salmon made it through. They have opened the way to a new valley.`); }
+      if (s.tried) { s.got = Math.round(s.sum / s.tried); if (s.got >= GOAL[this.sim.scene] && !s.strong) { const big = this.sim.folk.best(), need = TOWN[this.sim.scene]; if (big >= need) { s.strong = w.year + 1; this.tell(`${s.got} salmon came through past a town of ${big}. The way to a new valley is open.`); } else if (big) this.tell(`${s.got} salmon came through. A town of size ${need} would open a new valley.`); }
         if (s.open > s.tried * 0.4) s.fish = Math.min(60, s.fish * 1.25); else if (s.seen.run) this.tell('The autumn salmon could not get through.'); s.tried = 0; }
       s.run = 0;
     }

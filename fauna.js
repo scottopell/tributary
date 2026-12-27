@@ -1,5 +1,5 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=1';
+import { spine } from './life.js?v=2';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -14,10 +14,69 @@ export class Fauna {
     if (this.used) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); this.used = false; }
     if (!o.s) return; this.used = true;
     this.o = o; this.t = t; this.dt = o.moving ? Math.min(0.05, dt) : 0; this.d = d; this.w = w; this.h = h;
-    if (o.world) { this.plots(); this.geese(); this.migrate(); return; }
+    if (o.world) { this.folkLayer(); this.fogLayer(); this.plots(); this.geese(); this.migrate(); return; }
     if (!this.spots || t - this.spotT > 1.5) this.look();
-    this.tracks(); this.dams(); this.swim(); this.salmon(); this.beaver(); this.graze(); this.hunt(); this.g.globalAlpha = 1; this.wade(); if (!o.big) this.migrate();
+    this.tracks(); this.folkLayer(); this.dams(); this.swim(); this.salmon(); this.beaver(); this.graze(); this.hunt(); this.g.globalAlpha = 1; this.wade(); if (!o.big) this.migrate();
+    this.fogLayer(); this.townLabels();
     if (o.sel) this.mark(o.sel.x, o.sel.y, o.sel.r);
+  }
+  // ---- towns, roads, fields and fog ----
+  land() { const { o, d } = this, k = o.k * d; this.g.setTransform(k, 0, 0, k, (this.w / 2 - o.cam.x * o.k) * d, (this.h / 2 - o.cam.y * o.k) * d); }
+  sheet(name, every, paint) {
+    const { o } = this; let c = this[name]; if (!c || c.width !== o.W || c.height !== o.H) { c = this[name] = document.createElement('canvas'); c.width = o.W; c.height = o.H; c.img = c.getContext('2d').createImageData(o.W, o.H); c.t = -9; }
+    if (this.t - c.t > every || c.key !== o.key) { c.t = this.t; c.key = o.key; paint(c.img.data); c.getContext('2d').putImageData(c.img, 0, 0); }
+    this.land(); this.g.drawImage(c, -0.5, -0.5);
+  }
+  folkLayer() {
+    const { o, g } = this, fk = o.folk; if (!fk) return; const { W, H, f } = o, N = W * H;
+    // worked meadow shows as fields; with a building tool in hand, ground that has flooded before shows blue
+    if (o.work || o.mark) this.sheet('fieldC', 0.6, d => { for (let i = 0; i < N; i++) { const q = i * 4; if (o.work && o.work[i]) { const dark = ((i / W | 0) + (i % W >> 1)) & 1; d[q] = dark ? 196 : 226; d[q + 1] = dark ? 158 : 190; d[q + 2] = dark ? 62 : 92; d[q + 3] = 120 + 90 * (o.silt ? o.silt[i] : 0); } else if (o.mark && o.mark[i] > 0.2 && f.h[i] < 0.05) { d[q] = 70; d[q + 1] = 140; d[q + 2] = 230; d[q + 3] = 70; } else d[q + 3] = 0; } });
+    const rc = fk.rc, n = rc.length;
+    if (n) {
+      if (this.roadKey !== rc || this.roadN !== n) { this.roadKey = rc; this.roadN = n; this.roadMap = new Map(rc.map((c, k) => [c, k])); }
+      const m = this.roadMap, segs = [[], [], []], dots = [[], [], []];
+      for (let k = 0; k < n; k++) {
+        const c = rc[k], x = c % W, y = c / W | 0, kind = k2 => (fk.rw[k] < 0.5 || fk.rw[k2] < 0.5) ? 2 : (fk.rb[k] && fk.rb[k2]) ? 1 : 0; let any = false;
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) { const k2 = m.get(c + dy * W + dx); if (k2 === undefined) continue; any = true; if (dx && dy && (m.has(c + dx) || m.has(c + W))) continue; segs[kind(k2)].push(x, y, x + dx, y + dy); }
+        if (!any && !m.has(c - 1) && !m.has(c - W) && !m.has(c - W - 1) && !m.has(c - W + 1)) dots[fk.rw[k] < 0.5 ? 2 : fk.rb[k] ? 1 : 0].push(x, y);
+      }
+      this.land(); const wd = Math.max(0.62, 2.4 / o.k); g.lineCap = 'round'; g.lineJoin = 'round';
+      const stroke = (l, w, col, dash) => { if (!l.length) return; g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let q = 0; q < l.length; q += 4) { g.moveTo(l[q], l[q + 1]); g.lineTo(l[q + 2], l[q + 3]); } g.stroke(); g.setLineDash([]); };
+      const spot = (l, r, col) => { g.fillStyle = col; for (let q = 0; q < l.length; q += 2) { g.beginPath(); g.arc(l[q], l[q + 1], r, 0, TAU); g.fill(); } };
+      stroke(segs[0], wd * 1.5, '#4a3520'); stroke(segs[0], wd, '#c9a56a'); spot(dots[0], wd * 0.75, '#4a3520'); spot(dots[0], wd * 0.5, '#c9a56a');
+      stroke(segs[1], wd * 2.1, '#2e2114'); stroke(segs[1], wd * 1.4, '#8a6238'); stroke(segs[1], wd * 0.35, '#c79d63'); spot(dots[1], wd, '#8a6238');
+      stroke(segs[2], wd * 1.1, 'rgba(250,236,200,.9)', [wd * 0.2, wd * 2.2]); spot(dots[2], wd * 0.45, 'rgba(250,236,200,.9)');
+    }
+    for (const t of fk.towns) {
+      const nb = 3 + t.size * 2, R = 1.1 + t.size * 0.28;
+      if (this.pen(t.x, t.y, 0, 1, 2.2)) { this.oval(0, 0.2, R + 0.9, R + 0.7, 'rgba(120,96,60,.55)'); }
+      for (let k = 0; k < nb; k++) {
+        const an = hash(k * 3.1 + t.id) * TAU, r = k ? R * Math.sqrt(hash(k * 7.7 + t.id * 1.3)) : 0, x = t.x + Math.cos(an) * r, y = t.y + Math.sin(an) * r * 0.8, big = k === 0 ? 1.5 : 0.85 + hash(k + t.id) * 0.35;
+        if (!this.pen(x, y, 0, big, 3.2 * big)) continue;
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(-0.42, -0.2, 1, 0.75); g.fillStyle = '#e6d9b8'; g.fillRect(-0.5, -0.1, 1, 0.55); // wall
+        g.fillStyle = k === 0 ? '#8c2f22' : ['#a3472e', '#b3653a', '#93402a'][k % 3]; g.beginPath(); g.moveTo(-0.62, -0.08); g.lineTo(0, -0.62); g.lineTo(0.62, -0.08); g.closePath(); g.fill();
+      }
+    }
+  }
+  // What nobody has seen yet stays dark.
+  fogLayer() {
+    const { o } = this; if (!o.seen) return; const N = o.W * o.H;
+    this.g.imageSmoothingEnabled = true; this.sheet('fogC', 0.4, d => { for (let i = 0; i < N; i++) { const q = i * 4; d[q] = 16; d[q + 1] = 17; d[q + 2] = 15; d[q + 3] = o.seen[i] ? 0 : 255; } });
+  }
+  // City bars: size in a box, name beside it, one pip for each good the town needs.
+  townLabels() {
+    const { o, g, d } = this, fk = o.folk; if (!fk || o.k < 1.6) return;
+    for (const t of fk.towns) {
+      const X = (t.x - o.cam.x) * o.k + this.w / 2, Y = (t.y - o.cam.y) * o.k + this.h / 2 + Math.max(9, (2.2 + t.size * 0.3) * o.k); if (X < -80 || Y < -40 || X > this.w + 80 || Y > this.h + 40) continue;
+      g.setTransform(d, 0, 0, d, 0, 0); g.font = '700 12px Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif'; g.textBaseline = 'middle';
+      const tw = g.measureText(t.name).width, w = 18 + 6 + tw + 8, x0 = X - w / 2;
+      g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y - 1, w + 2, 20); g.fillStyle = '#8c2f22'; g.fillRect(x0, Y, 18, 18); g.strokeStyle = '#e8d9ad'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, Y + 0.5, 17, 17);
+      g.fillStyle = '#fff6dc'; g.textAlign = 'center'; g.fillText(String(t.size), x0 + 9, Y + 9.5); g.textAlign = 'left'; g.fillText(t.name, x0 + 24, Y + 9.5);
+      // growth: the bar under the name fills green toward the next size, red toward losing one
+      const gp = Math.max(-1, Math.min(1, t.g || 0)); g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y + 19, w + 2, 4); g.fillStyle = gp >= 0 ? '#7fc35a' : '#e0563f'; g.fillRect(x0, Y + 20, w * Math.abs(gp), 2);
+      const on = o.goods || [2], cols = ['#e9c046', '#6fae4c', '#5aa7e0']; let px = X - (on.length - 1) * 7;
+      for (const k of on) { const ok = t.has[k] >= Math.max(0, t.tot + 1 - [2, 3, 0][k] * (t.nt || 1)); g.beginPath(); g.arc(px, Y + 31, 4.5, 0, TAU); g.fillStyle = 'rgba(20,16,10,.8)'; g.fill(); g.beginPath(); g.arc(px, Y + 31, 3.2, 0, TAU); if (ok) { g.fillStyle = cols[k]; g.fill(); } else { g.strokeStyle = cols[k]; g.lineWidth = 1.4; g.stroke(); } px += 14; }
+    }
   }
   groups() { return { fish: [...this.fish, ...this.run], heron: this.herons, beaver: this.beavers, deer: this.deer, wolf: this.wolves }; }
   has(q) { return Object.values(this.groups()).some(l => l.includes(q)); }
