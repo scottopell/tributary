@@ -16,7 +16,7 @@ export function ground(sim, f, i, live, old, when, dams) {
     if (live && tree <= 0.08) w.push(sim.moist[i] > 0.12 ? 'Damp enough for trees.' : 'Too dry for trees.');
   }
   if (old) {
-    const d = z - old.z[i] / 5000, was = old.h[i] / 100 > 0.04, wet = h > 0.04;
+    const d = z - old.z[i] / (old.zq || 5000), was = old.h[i] / 100 > 0.04, wet = h > 0.04;
     if (was !== wet) w.push(`${was ? 'Was under water' : 'Was dry land'} in ${when}.`); else if (Math.abs(d) > 0.06) w.push(`${d > 0 ? 'Built up' : 'Worn down'} since ${when}.`); else w.push(`Little change since ${when}.`);
   }
   return { t, w: w.filter(Boolean).join(' ') };

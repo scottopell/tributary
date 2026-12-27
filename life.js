@@ -58,7 +58,7 @@ export class Life {
       s.run = this.strength(); s.sum += s.run;
       if (s.run && s.open === 4) { if (!s.seen.run) { s.seen.run = 1; this.tell('Salmon are running up from the sea.'); } }
     } else {
-      if (s.tried) { s.got = Math.round(s.sum / s.tried); if (s.got >= GOAL[this.sim.scene] && !s.strong) { const big = this.sim.folk.best(), need = TOWN[this.sim.scene]; if (big >= need) { s.strong = w.year + 1; this.tell(`${s.got} salmon came through past a town of ${big}. The way to a new valley is open.`); } else if (big) this.tell(`${s.got} salmon came through. A town of size ${need} would open a new valley.`); }
+      if (s.tried) { s.got = Math.round(s.sum / s.tried); 
         if (s.open > s.tried * 0.4) s.fish = Math.min(60, s.fish * 1.25); else if (s.seen.run) this.tell('The autumn salmon could not get through.'); s.tried = 0; }
       s.run = 0;
     }

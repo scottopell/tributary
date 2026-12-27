@@ -4,6 +4,8 @@ export const SIGNS = {
   grain: { word: 'Grain', color: '#e9c046', d: 'M8 1c1.6 1.4 1.6 3.4 0 4.8C6.4 4.4 6.4 2.4 8 1z M4.2 5.2c2 .2 3.2 1.6 3.3 3.7-2-.2-3.2-1.6-3.3-3.7z M11.8 5.2c-2 .2-3.2 1.6-3.3 3.7 2-.2 3.2-1.6 3.3-3.7z M4.2 9.4c2 .2 3.2 1.6 3.3 3.7-2-.2-3.2-1.6-3.3-3.7z M11.8 9.4c-2 .2-3.2 1.6-3.3 3.7 2-.2 3.2-1.6 3.3-3.7z M7.5 8h1v7h-1z' },
   timber: { word: 'Timber', color: '#7fc35a', d: 'M8 1l4 5h-2l3 4H9v5H7v-5H3l3-4H4z' },
   fish: { word: 'Fish', color: '#5aa7e0', d: 'M1 8c2-3 5-4 8-3 1.2.4 2.2 1.2 3 2l3-2.5v7L12 9c-.8.8-1.8 1.6-3 2-3 1-6 0-8-3z' },
+  stone: { word: 'Stone', color: '#c3bcae', d: 'M2 12l1.5-6L8 3l5 2.5 1.5 6.5-4 2H5z' },
+  salt: { word: 'Salt', color: '#f2efe6', d: 'M8 1.5l5.5 6.5L8 14.5 2.5 8z' },
   grow: { word: 'Growing', color: '#7fc35a', d: 'M8 3l5.5 9h-11z' },
   hold: { word: 'Steady', color: '#c9b98c', d: 'M3 7h10v2.4H3z' },
   shrink: { word: 'Shrinking', color: '#e0563f', d: 'M8 13L2.5 4h11z' },

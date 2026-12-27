@@ -1,8 +1,8 @@
 // Miniature river: local-inertial shallow water + erodible bed + plants.
 // Units are arbitrary "cells". Runs in browsers and in Node (no DOM use).
-import { climate } from './climate.js?v=9';
-import { Life, TICK } from './life.js?v=9';
-import { Folk, FT } from './folk.js?v=9';
+import { climate } from './climate.js?v=10';
+import { Life, TICK } from './life.js?v=10';
+import { Folk, FT } from './folk.js?v=10';
 const G = 9.8, DRY = 0.004;
 
 export function rng(seed) {
@@ -29,8 +29,8 @@ function noise(W, H, scale, rand) {
 
 export const SCENES = {
   plain: {
-    W: 120, H: 216, slope: 0.013, dt: 0.2, cf: 0.025, Q: 3.9, inlet: 9, chan: 7, chanDepth: 0.42,
-    ks: 0.016, uc2: 0.22, kd: 3, repose: 0.55, advect: false, vegGrow: 1 / 9000, rocks: 0, rockR: 2.2, relief: 0.16, wander: 13, floodQ: 3.2, seep: 0.0006, silt: 0.00004, trap: 0.00006, spill: 0.12, drown: 0.09, pulse: 0.7, helix: 5, hold: 5, damp: 0.05,
+    W: 120, H: 432, reach: 1, slope: 0.013, dt: 0.2, cf: 0.025, Q: 3.9, inlet: 9, chan: 7, chanDepth: 0.42,
+    ks: 0.016, uc2: 0.22, kd: 3, repose: 0.55, advect: false, vegGrow: 1 / 9000, rocks: 4, rockR: 2, relief: 0.16, wander: 13, floodQ: 3.2, seep: 0.0006, silt: 0.00004, trap: 0.00006, spill: 0.12, drown: 0.09, pulse: 0.7, helix: 5, hold: 5, damp: 0.05,
   },
   rocks: {
     W: 112, H: 200, slope: 0.011, dt: 0.13, cf: 0.02, Q: 36, inlet: 34, chan: 38, chanDepth: 1.0,
@@ -64,16 +64,19 @@ export class Sim {
     this.cx = W * (0.42 + r() * 0.16) | 0; if (site.cx) this.cx = site.cx;
     let sum = 0;
     for (let y = 0; y < H; y++) {
-      const ramp = Math.min(1, y / 40);
-      let mid = this.cx + ramp * p.wander * (Math.sin(y / 27 + ph) - Math.sin(ph) * (1 - ramp) + 0.4 * Math.sin(y / 11 + ph2));
+      const ramp = Math.min(1, y / 40), t = y / H;
+      // One river from the hills to the sea: steep, stony and fairly straight at the top, flat and winding at the bottom.
+      const wander = p.reach ? 9 + 7 * t : p.wander, relief = p.reach ? 0.2 - 0.07 * t : p.relief;
+      let mid = this.cx + ramp * wander * (Math.sin(y / 27 + ph) - Math.sin(ph) * (1 - ramp) + 0.4 * Math.sin(y / 11 + ph2));
       if (site.end) { const t = Math.max(0, Math.min(1, (y - H * 0.45) / (H * 0.45))); mid += (site.end - mid) * t * t * (3 - 2 * t); }
       for (let x = 0; x < W; x++) {
         const i = y * W + x, d = Math.abs(x - mid) / (p.chan / 2);
         const edge = Math.max(0, Math.abs(x - W / 2) / (W / 2) - 0.8) * 5;
-        this.z[i] = 5 + (H - y) * p.slope + p.relief * (a[i] + 0.35 * b[i] + 0.2 * c[i]) + edge * edge * 0.7
+        this.z[i] = 5 + (H - y) * p.slope + relief * (a[i] + 0.35 * b[i] + 0.2 * c[i]) + edge * edge * 0.7
           - p.chanDepth * Math.exp(-(d ** 4) * 0.5);
         this.veg[i] = d > 1.5 ? Math.min(1, Math.max(0, 0.55 + a[i] * 0.7 + b[i] * 0.4)) : 0;
         if (d > 1.7 && b[i] > 0.25 && a[i] > -0.2) this.tree[i] = Math.min(1, (b[i] - 0.25) * 2.5);
+        if (p.reach) this.h[i] = 0.32 * Math.exp(-(d ** 4) * 0.5); // the river is already running its whole length
         sum += this.z[i];
       }
     }
@@ -82,7 +85,7 @@ export class Sim {
     this.lip = [0, 1, 2, 3].map(r => this.z[r * W + this.cx]); this.feed = new Float32Array(W); for (let k = 0; k < p.inlet; k++) this.feed[this.cx - (p.inlet >> 1) + k] = 1 / p.inlet;
     this.z0 = this.z.slice(0, W * 4); // the river enters over a bed of fixed height
     for (let k = 0; k < p.rocks; k++)
-      this.addRock(this.cx + (r() - 0.5) * p.chan * 1.2, H * (0.2 + 0.65 * (k + r() * 0.6) / p.rocks), p.rockR * (0.6 + r() * 0.6));
+      this.addRock(this.cx + (r() - 0.5) * p.chan * 1.2, H * (p.reach ? 0.03 + 0.26 * (k + r() * 0.6) / p.rocks : 0.2 + 0.65 * (k + r() * 0.6) / p.rocks), p.rockR * (0.6 + r() * 0.6));
     this.folk.start();
   }
 
@@ -155,7 +158,7 @@ export class Sim {
   sculpt(x, y, r, amt) {
     if (amt < 0) { this.life.hit(x, y, r); this.folk.hit(x, y, r); }
     // Earth the player piles up is a bank: bare, it washes out like any sand; planted, roots hold it (see sediment and plants).
-    this.brush(x, y, r, (i, w) => { this.z[i] = Math.max(0.5, Math.min(12, this.z[i] + amt * w)); if (w > 0.2) this.bank[i] = amt > 0 ? 1 : 0; if (amt < 0) this.veg[i] *= 1 - w * 0.8; else this.veg[i] *= 1 - w * 0.5; this.tree[i] *= 1 - w * 0.6; this.reed[i] *= 1 - w * 0.8; });
+    this.brush(x, y, r, (i, w) => { this.z[i] = Math.max(0.5, Math.min(20, this.z[i] + amt * w)); if (w > 0.2) this.bank[i] = amt > 0 ? 1 : 0; if (amt < 0) this.veg[i] *= 1 - w * 0.8; else this.veg[i] *= 1 - w * 0.5; this.tree[i] *= 1 - w * 0.6; this.reed[i] *= 1 - w * 0.8; });
   }
   // A cut that starts under water keeps that bed level: it never climbs over a bank on its way out.
   beginCut(x, y) {
@@ -411,12 +414,12 @@ export class Sim {
   snapshot() {
     const { N } = this, z = new Uint16Array(N), h = new Uint8Array(N), veg = new Uint8Array(N), reed = new Uint8Array(N), tree = new Uint8Array(N), silt = new Uint8Array(N), mark = new Uint8Array(N), bank = Uint8Array.from(this.bank);
     for (let i = 0; i < N; i++) {
-      z[i] = Math.max(0, Math.min(65535, this.z[i] * 5000)); h[i] = Math.min(255, this.h[i] * 100); veg[i] = this.veg[i] * 127; reed[i] = this.reed[i] * 255; tree[i] = this.tree[i] * 255; silt[i] = this.silt[i] * 255; mark[i] = this.mark[i] * 255;
+      z[i] = Math.max(0, Math.min(65535, this.z[i] * 4000)); h[i] = Math.min(255, this.h[i] * 100); veg[i] = this.veg[i] * 127; reed[i] = this.reed[i] * 255; tree[i] = this.tree[i] * 255; silt[i] = this.silt[i] * 255; mark[i] = this.mark[i] * 255;
     }
-    return { out: this.out.slice(), feed: this.feed.slice(), shed: this.shed, load: this.load, life: this.life.pack(), folk: this.folk.pack(), seen: this.folk.seen.slice(), silt, mark, bank, gravel: this.gravel, ends: 1, vq: 127, step: this.step_, z, h, veg, reed, tree, rocks: this.rocks.filter(k => !k.held).map(k => ({ ...k })) };
+    return { out: this.out.slice(), feed: this.feed.slice(), shed: this.shed, load: this.load, life: this.life.pack(), folk: this.folk.pack(), seen: this.folk.seen.slice(), silt, mark, bank, gravel: this.gravel, ends: 1, vq: 127, zq: 4000, step: this.step_, z, h, veg, reed, tree, rocks: this.rocks.filter(k => !k.held).map(k => ({ ...k })) };
   }
   restore(s) {
-    for (let i = 0; i < this.N; i++) { this.z[i] = s.z[i] / 5000; this.h[i] = s.h[i] / 100; 
+    for (let i = 0; i < this.N; i++) { this.z[i] = s.z[i] / (s.zq || 5000); this.h[i] = s.h[i] / 100; 
       const g = s.veg[i] / (s.vq || 255); this.veg[i] = Math.min(1, g);
       // Older saves: hand-planted thicket (above 1) becomes young trees.
       this.tree[i] = s.tree ? s.tree[i] / 255 : Math.max(0, g - 1) * 0.6; this.reed[i] = s.reed ? s.reed[i] / 255 : 0; this.silt[i] = s.silt ? s.silt[i] / 255 : 0; this.mark[i] = s.mark ? s.mark[i] / 255 : 0; this.bank[i] = s.bank ? s.bank[i] : 0;

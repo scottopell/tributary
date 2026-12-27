@@ -116,7 +116,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 #pick{background:rgba(20,18,13,.95)}
 #towns>button{width:100%;text-align:left;display:grid;grid-template-columns:26px 1fr;gap:8px;padding:6px 0;min-height:44px;align-items:center}
 #towns i{font-style:normal;background:#8c2f22;color:#fff6dc;width:22px;height:22px;display:grid;place-items:center;border:1px solid #e8d9ad;font-weight:700;font-size:13px}
-#towns b{display:block}
+#towns b{display:block}#towns .far i,#card.far #cardt i{background:#3f5868}
 .chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 7px 0 5px;margin:5px 5px 0 0;border:1px solid var(--c);border-radius:3px;color:var(--c);font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;vertical-align:middle}
 .chip svg{width:15px;height:15px;fill:currentColor}.chip.full{background:var(--c);color:#17140d}.chip.starve{background:rgba(224,86,63,.16)}.chip:empty,.chip:has(svg:only-child){padding:0 4px}
 #cardt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#cardt i{font-style:normal;background:#8c2f22;color:#fff6dc;width:22px;height:22px;display:grid;place-items:center;border:1px solid #e8d9ad;font-weight:700;font-size:13px}
@@ -151,6 +151,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
 <section id="pick" class="pane" aria-label="Open a new valley" hidden><h2>The charter is met</h2><p>A town of size and a strong salmon run. Pick a valley to open.</p><button id="pickup"><b>Upstream</b><span>Steep, stony, quick water. Shapes the channels and gravel that reach you.</span></button><button id="pickdown"><b>Downstream</b><span>Flat, wet, slow water. Lives with whatever you send it.</span></button><button id="picklater">Later</button></section>
 <div id="bar"></div>
 <div id="stopbox" class="pane"><button id="stop">Stop here</button></div>
-<script type="module" src="main.js?v=9"></script>
+<script type="module" src="main.js?v=10"></script>
 </body>
 </html>

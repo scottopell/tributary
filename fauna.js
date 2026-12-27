@@ -1,6 +1,6 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=9';
-import { stamp, BAD, DIM } from './signs.js?v=9';
+import { spine } from './life.js?v=10';
+import { stamp, BAD, DIM } from './signs.js?v=10';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -17,8 +17,8 @@ export class Fauna {
     this.o = o; this.t = t; this.dt = o.moving ? Math.min(0.05, dt) : 0; this.d = d; this.w = w; this.h = h;
     if (o.world) { this.folkLayer(); this.fogLayer(); this.shroud(0.62); this.plots(); this.geese(); this.migrate(); return; }
     if (!this.spots || t - this.spotT > 1.5) this.look();
-    this.tracks(); this.folkLayer(); this.dams(); this.swim(); this.salmon(); this.beaver(); this.graze(); this.hunt(); this.g.globalAlpha = 1; this.wade(); if (!o.big) this.migrate();
-    this.fogLayer(); this.shroud(1); this.yields(); this.townLabels();
+    this.tracks(); this.folkLayer(); this.dams(); this.boats(); this.swim(); this.salmon(); this.beaver(); this.graze(); this.hunt(); this.g.globalAlpha = 1; this.wade(); if (!o.big) this.migrate();
+    this.fogLayer(); this.shroud(1); this.yields(); this.townLabels(); this.farLabels();
     if (o.sel) this.mark(o.sel.x, o.sel.y, o.sel.r);
   }
   // ---- towns, roads, fields and fog ----
@@ -32,9 +32,10 @@ export class Fauna {
     const { o, g } = this, fk = o.folk; if (!fk) return; const { W, H, f } = o, N = W * H;
     // worked meadow shows as fields; with a building tool in hand, ground that has flooded before shows blue
     // Each tool lights up what it is about: Town, where a town may stand; Raise, Dig and Plant, the banks (orange bare, green turfed); all of them, ground that has flooded (blue).
-    if (o.work || o.mark || o.bank || o.site) this.sheet('fieldC', 0.6, d => { for (let i = 0; i < N; i++) { const q = i * 4;
+    if (o.work || o.mark || o.bank || o.site || o.nav) this.sheet('fieldC', 0.6, d => { for (let i = 0; i < N; i++) { const q = i * 4;
       if (o.site && !o.site[i]) { d[q] = 14; d[q + 1] = 13; d[q + 2] = 10; d[q + 3] = f.h[i] > 0.05 ? 40 : 105; }
       else if (o.bank && o.bank[i] && f.h[i] < 0.05) { const turf = f.veg[i] > 0.6; d[q] = turf ? 110 : 240; d[q + 1] = turf ? 215 : 140; d[q + 2] = turf ? 120 : 50; d[q + 3] = turf ? 95 : 150; }
+      else if (o.nav && o.nav[i] > 0) { d[q] = 255; d[q + 1] = 238; d[q + 2] = 165; d[q + 3] = 140; } /* Road: water that carries boats is lit; a gap in the light is a shoal or a dam */
       else if (o.work && o.work[i]) { const dark = ((i / W | 0) + (i % W >> 1)) & 1; d[q] = dark ? 196 : 226; d[q + 1] = dark ? 158 : 190; d[q + 2] = dark ? 62 : 92; d[q + 3] = 120 + 90 * (o.silt ? o.silt[i] : 0); }
       else if (o.mark && o.mark[i] > 0.2 && f.h[i] < 0.05) { d[q] = 70; d[q + 1] = 140; d[q + 2] = 230; d[q + 3] = 70; } else d[q + 3] = 0; } });
     const rc = fk.rc, n = rc.length;
@@ -46,7 +47,7 @@ export class Fauna {
         for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) { const k2 = m.get(c + dy * W + dx); if (k2 === undefined) continue; any = true; if (dx && dy && (m.has(c + dx) || m.has(c + W))) continue; segs[kind(k2)].push(x, y, x + dx, y + dy); }
         if (!any && !m.has(c - 1) && !m.has(c - W) && !m.has(c - W - 1) && !m.has(c - W + 1)) dots[fk.rw[k] < 0.5 ? 2 : idle(k) ? 3 : fk.rb[k] ? 1 : 0].push(x, y);
       }
-      for (const t of fk.towns) if (t.gate) segs[0].push(t.x, t.y, t.gate[0], t.gate[1]); // a town's join to its road is drawn, so joined and merely near look different
+      for (const t of [...fk.towns, ...(fk.far || [])]) if (t.gate) segs[0].push(t.x, t.y, t.gate[0], t.gate[1]); // a town's join to its road is drawn, so joined and merely near look different
       this.land(); const wd = Math.max(0.62, 2.4 / o.k); g.lineCap = 'round'; g.lineJoin = 'round';
       const stroke = (l, w, col, dash) => { if (!l.length) return; g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let q = 0; q < l.length; q += 4) { g.moveTo(l[q], l[q + 1]); g.lineTo(l[q + 2], l[q + 3]); } g.stroke(); g.setLineDash([]); };
       const spot = (l, r, col) => { g.fillStyle = col; for (let q = 0; q < l.length; q += 2) { g.beginPath(); g.arc(l[q], l[q + 1], r, 0, TAU); g.fill(); } };
@@ -55,14 +56,14 @@ export class Fauna {
       stroke(segs[1], wd * 2.1, '#2e2114'); stroke(segs[1], wd * 1.4, '#8a6238'); stroke(segs[1], wd * 0.35, '#c79d63'); spot(dots[1], wd, '#8a6238');
       g.lineCap = 'butt'; stroke(segs[2], wd * 1.5, 'rgba(30,16,10,.75)'); stroke(segs[2], wd * 0.9, '#e0563f', [wd * 1.1, wd * 0.9]); g.lineCap = 'round'; spot(dots[2], wd * 0.75, 'rgba(30,16,10,.75)'); spot(dots[2], wd * 0.5, '#e0563f');
     }
-    for (const t of fk.towns) {
-      const nb = 3 + t.size * 2, R = 1.1 + t.size * 0.28;
+    for (const t of [...fk.towns, ...(fk.far || [])]) {
+      if (!t.size) continue; const nb = 3 + t.size * 2, R = 1.1 + t.size * 0.28;
       if (this.pen(t.x, t.y, 0, 1, 2.2)) { this.oval(0, 0.2, R + 0.9, R + 0.7, 'rgba(120,96,60,.55)'); }
       for (let k = 0; k < nb; k++) {
         const an = hash(k * 3.1 + t.id) * TAU, r = k ? R * Math.sqrt(hash(k * 7.7 + t.id * 1.3)) : 0, x = t.x + Math.cos(an) * r, y = t.y + Math.sin(an) * r * 0.8, big = k === 0 ? 1.5 : 0.85 + hash(k + t.id) * 0.35;
         if (!this.pen(x, y, 0, big, 3.2 * big)) continue;
         g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(-0.42, -0.2, 1, 0.75); g.fillStyle = '#e6d9b8'; g.fillRect(-0.5, -0.1, 1, 0.55); // wall
-        g.fillStyle = k === 0 ? '#8c2f22' : ['#a3472e', '#b3653a', '#93402a'][k % 3]; g.beginPath(); g.moveTo(-0.62, -0.08); g.lineTo(0, -0.62); g.lineTo(0.62, -0.08); g.closePath(); g.fill();
+        g.fillStyle = t.good ? (k === 0 ? '#3f5868' : ['#4f6f82', '#5d7f92', '#476476'][k % 3]) : k === 0 ? '#8c2f22' : ['#a3472e', '#b3653a', '#93402a'][k % 3]; /* neighbours roof in slate */ g.beginPath(); g.moveTo(-0.62, -0.08); g.lineTo(0, -0.62); g.lineTo(0.62, -0.08); g.closePath(); g.fill();
       }
     }
   }
@@ -99,9 +100,38 @@ export class Fauna {
       // growth: the bar under the name fills green toward the next size, red toward losing one
       const gp = Math.max(-1, Math.min(1, t.g || 0)); g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y + 19, w + 2, 4); g.fillStyle = gp >= 0 ? '#7fc35a' : '#e0563f'; g.fillRect(x0, Y + 20, w * Math.abs(gp), 2);
       // the same signs as the town card: coloured when there is enough for the next size, grey when not yet, red when the town is going short
-      const on = o.goods || [2], ids = ['grain', 'timber', 'fish'], off = [2, 3, 0], nt = t.nt || 1; let px = X - (on.length - 1) * 9;
+      const on = o.goods || [2], ids = ['grain', 'timber', 'fish', 'stone', 'salt'], off = [2, 3, 0, 4, 6], nt = t.nt || 1; let px = X - (on.length - 1) * 9;
       g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(px - 10, Y + 24, on.length * 18 + 2, 18);
       for (const k of on) { const want = Math.max(0, t.tot + 1 - off[k] * nt), now = Math.max(0, t.tot - off[k] * nt); stamp(g, ids[k], px, Y + 33, 14, t.has[k] < now - 0.25 ? BAD : t.has[k] >= want ? undefined : DIM); px += 18; }
+    }
+  }
+  // A neighbour's bar: slate box, name, and the one good it sends: bright while it reaches you, grey while it does not.
+  farLabels() {
+    const { o, g, d } = this, fk = o.folk; if (!fk?.far || o.k < 1.6) return;
+    for (const t of fk.far) {
+      const X = (t.x - o.cam.x) * o.k + this.w / 2, Y = (t.y - o.cam.y) * o.k + this.h / 2 + Math.max(9, (2.2 + t.size * 0.3) * o.k); if (X < -80 || Y < -40 || X > this.w + 80 || Y > this.h + 40) continue;
+      g.setTransform(d, 0, 0, d, 0, 0); g.font = '700 12px Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif'; g.textBaseline = 'middle';
+      const tw = g.measureText(t.name).width, w = 18 + 6 + tw + 8 + 18, x0 = X - w / 2, id = ['', '', '', 'stone', 'salt'][t.good], on = t.net && t.size;
+      g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y - 1, w + 2, 20); g.fillStyle = '#3f5868'; g.fillRect(x0, Y, 18, 18); g.strokeStyle = '#e8d9ad'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, Y + 0.5, 17, 17);
+      g.fillStyle = t.size ? '#fff6dc' : '#a89a74'; g.textAlign = 'center'; g.fillText(String(t.size), x0 + 9, Y + 9.5); g.textAlign = 'left'; g.fillText(t.name, x0 + 24, Y + 9.5);
+      stamp(g, id, x0 + w - 10, Y + 9, 14, on ? undefined : DIM);
+      const gp = Math.max(-1, Math.min(1, t.g || 0)); g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y + 19, w + 2, 4); g.fillStyle = gp >= 0 ? '#7fc35a' : '#e0563f'; g.fillRect(x0, Y + 20, w * Math.abs(gp), 2);
+    }
+  }
+  // Boats on the water are the trade itself: they run between a neighbour and your landing for as long as the way is open.
+  boats() {
+    const { o, g } = this; if (!o.lanes) return;
+    for (const [li, l] of o.lanes.entries()) {
+      const p = l.pts, n = p.length; if (n < 3) continue;
+      const at = s => { const f = Math.max(0, Math.min(n - 1.001, s)), k = f | 0, u = f - k, sm = q => { const a = p[Math.max(0, q - 2)], b = p[q], c = p[Math.min(n - 1, q + 2)]; return [(a[0] + 2 * b[0] + c[0]) / 4, (a[1] + 2 * b[1] + c[1]) / 4]; }, A = sm(k), B = sm(k + 1); return [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, Math.atan2(B[1] - A[1], B[0] - A[0])]; };
+      const count = Math.max(1, Math.min(4, n / 25 | 0));
+      for (let b = 0; b < count; b++) {
+        const ph = (this.t * 0.9 / n + b / count + li * 0.37) % 2, s = (ph < 1 ? ph : 2 - ph) * (n - 1), [x, y, an] = at(s), a = ph < 1 ? an : an + Math.PI;
+        if (!this.pen(x, y, a, 2.1, 8)) continue;
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(0.1, 0.15, 1.05, 0.42, 0, 0, TAU); g.fill();
+        g.fillStyle = '#5a3d22'; g.beginPath(); g.moveTo(-0.95, -0.3); g.lineTo(0.55, -0.34); g.lineTo(1.1, 0); g.lineTo(0.55, 0.34); g.lineTo(-0.95, 0.3); g.closePath(); g.fill();
+        g.fillStyle = l.good === 4 ? '#f2efe6' : '#c3bcae'; g.fillRect(-0.55, -0.17, 0.8, 0.34); g.fillStyle = '#f4ead0'; g.beginPath(); g.moveTo(0.3, -0.5); g.lineTo(0.42, 0.5); g.lineTo(-0.25, 0); g.closePath(); g.fill(); /* sail, so a boat reads as a boat from far up */
+      }
     }
   }
   groups() { return { fish: [...this.fish, ...this.run], heron: this.herons, beaver: this.beavers, deer: this.deer, wolf: this.wolves }; }

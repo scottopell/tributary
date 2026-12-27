@@ -1,19 +1,20 @@
-import { Sim, SCENES } from './sim.js?v=9';
-import { Renderer } from './render.js?v=9';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=9';
-import { climate, YEAR, forecast } from './climate.js?v=9';
-import { Fauna } from './fauna.js?v=9';
-import { report, GOAL } from './life.js?v=9';
-import { ground } from './inspect.js?v=9';
-import { words, active, reading, Folk } from './folk.js?v=9';
-import { SIGNS, chip, icon } from './signs.js?v=9';
-import { TOWN } from './life.js?v=9';
+import { Sim, SCENES } from './sim.js?v=10';
+import { Renderer } from './render.js?v=10';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=10';
+import { climate, YEAR, forecast } from './climate.js?v=10';
+import { Fauna } from './fauna.js?v=10';
+import { report, GOAL } from './life.js?v=10';
+import { ground } from './inspect.js?v=10';
+import { words, active, reading, Folk, GOODS } from './folk.js?v=10';
+import { SIGNS, chip, icon } from './signs.js?v=10';
+import { TOWN } from './life.js?v=10';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
 // Valleys share one world and one calendar. `sim` and `hist` are those of the valley you are in.
 let valleys = {}, here = 'home', asked = 0;
-const KIND = { up: 'up', home: 'plain', down: 'down' }, KEY = { up: 'up', home: 'plain', down: 'down' }, TITLE = { up: 'Upper valley', home: 'Home valley', down: 'Lower valley' };
+const KEY = { home: 'river' }, store = n => n === 'plain' ? 'river' : n, // one river now; lands saved as three valleys are left where they were
+   TITLE = { up: 'Upper valley', home: 'Home valley', down: 'Lower valley' };
 const off = () => SLOT[here], opened = () => Object.keys(SLOT).filter(k => valleys[k]);
 let R, sim, scene, tool = 'dig', speed = 1, hist = [], view = null, viewArr, away = null, before = null, noticeT = 0;
 const cam = { x: 0, y: 0, s: 1 };
@@ -43,7 +44,7 @@ async function open(name, fresh) {
   history.replaceState(null, '', '#' + name);
   document.body.dataset.scene = name;
   for (const b of document.querySelectorAll('[data-scene-btn]')) b.setAttribute('aria-pressed', b.dataset.sceneBtn === name);
-  const s = fresh ? null : await get('now-' + name), hs = s ? await get('hist-' + name) : null;
+  const s = fresh ? null : await get('now-' + store(name)), hs = s ? await get('hist-' + store(name)) : null;
   if (opening !== mine) return;
   const n = new Sim(name, s ? s.seed : (Math.random() * 1e9) | 0);
   if (s) { n.cx = s.cx; n.mean = s.mean; n.restore(s.snap); if (!s.snap.ends) { n.level(); for (let k = 0; k < 900; k++) n.step(); } n.flow = s.flow; hist = (hs || []).filter(k => k.step <= n.step_); }
@@ -51,11 +52,6 @@ async function open(name, fresh) {
   sim = n; here = 'home'; valleys = {}; asked = s?.asked || 0;
   if (name === 'plain') {
     valleys.home = { sim: n, hist };
-    for (const k of ['up', 'down']) {
-      if (fresh || !s) { put('now-' + k, null); put('hist-' + k, null); continue; }
-      const r = await get('now-' + k); if (!r) continue; const hk = await get('hist-' + k); if (opening !== mine) return;
-      const m = new Sim(KIND[k], r.seed, r.site); m.mean = r.mean; m.restore(r.snap); m.flow = n.flow; valleys[k] = { sim: m, hist: (hk || []).filter(q => q.step <= m.step_) };
-    }
     tie(); world = new World(sims());
     const w = valleys[s?.here] ? s.here : 'home', from = w === 'home' ? s : await get('now-' + w); if (opening !== mine) return;
     if (from?.snap.w) world.restore(from.snap.w);
@@ -74,7 +70,7 @@ function tie() { for (const [a, b] of [['up', 'home'], ['home', 'down']]) if (va
 
 // ---------- opening valleys ----------
 const strong = () => opened().filter(k => valleys[k].sim.life.s.strong).length, keys = () => world ? strong() - (opened().length - 1) : 0;
-const canOpen = () => keys() > 0 && opened().length < 3;
+const canOpen = () => false; // nothing to open: the whole river is one land
 function offer() { if (!canOpen()) return; $('#pickup').hidden = !!valleys.up; $('#pickdown').hidden = !!valleys.down; $('#pick').hidden = false; }
 function openValley(k) {
   if (!canOpen() || valleys[k] || away || view) return; $('#pick').hidden = true; valleys[here].hist = hist; const h = valleys.home.sim;
@@ -123,7 +119,7 @@ function home() {
 function record(s) {
   if (hist.length && hist[hist.length - 1].step >= s.step) hist.pop();
   hist.push(s);
-  const most = opened().length > 1 ? KEEP / 2 : KEEP; // several valleys share the memory
+  const most = world ? 64 : KEEP; // the long river is a lot to remember
   if (hist.length > most) hist = hist.filter((_, i) => i === 0 || i > most - 40 || i % 2 === 0);
   timeline();
 }
@@ -139,7 +135,7 @@ function timeline() { range.max = Math.max(1, hist.length); if (!view) range.val
 function show(s) {
   const N = sim.N; view = s; restT = 0; bookT = 0;
   viewArr ??= {}; if (!viewArr.z || viewArr.z.length !== N) for (const k of ['z', 'h', 'veg', 'reed', 'tree', 'mud', 'u', 'v']) viewArr[k] = new Float32Array(N);
-  for (let i = 0; i < N; i++) { viewArr.z[i] = s.z[i] / 5000; viewArr.h[i] = s.h[i] / 100; viewArr.veg[i] = Math.min(1, s.veg[i] / (s.vq || 255)); viewArr.reed[i] = s.reed ? s.reed[i] / 255 : 0; viewArr.tree[i] = s.tree ? s.tree[i] / 255 : 0; }
+  for (let i = 0; i < N; i++) { viewArr.z[i] = s.z[i] / (s.zq || 5000); viewArr.h[i] = s.h[i] / 100; viewArr.veg[i] = Math.min(1, s.veg[i] / (s.vq || 255)); viewArr.reed[i] = s.reed ? s.reed[i] / 255 : 0; viewArr.tree[i] = s.tree ? s.tree[i] / 255 : 0; }
   if (world) { if (s.w) { world.paint(s.w); } world.compose({ name: here, f: viewArr }); }
   document.body.classList.add('past');
 }
@@ -167,7 +163,7 @@ function fit(keep) {
   const rel = keep === true && cam.home ? cam.s / cam.home : 1, far = keep === true && cam.home && cam.s <= cam.min * 1.01, at = { x: cam.x, y: cam.y };
   const d = Math.min(2, devicePixelRatio || 1) * quality; canvas.width = innerWidth * d; canvas.height = innerHeight * d;
   if (!sim) return;
-  cam.home = Math.min(canvas.width / (sim.W - 3), canvas.height / (sim.H - 5));
+  cam.home = world ? Math.min(canvas.width / (sim.W - 3), canvas.height / 150) : Math.min(canvas.width / (sim.W - 3), canvas.height / (sim.H - 5)); // the river is far longer than a screen: home is its full width, and you travel along it
   const tall = (canvas.height - 165 * d) / (GH * CELL - 4); cam.min = world ? Math.min(cam.home, Math.max(tall, Math.min(canvas.width / (GW * CELL - 4), tall * 1.4))) : cam.home; // may run a little past the screen: drag to see it all
   cam.s = far ? cam.min : cam.home * rel; cam.x = keep === true ? at.x : sim.W / 2; cam.y = keep === true ? at.y : sim.H / 2; clampCam();
 }
@@ -188,8 +184,8 @@ function flying() {
   const f = Math.abs(fly.s - a.s) < 1e-6 ? e : (1 / cam.s - 1 / a.s) / (1 / fly.s - 1 / a.s); // keeps the target steady on screen
   cam.x = a.x + (fly.x - a.x) * f; cam.y = a.y + (fly.y - a.y) * f; if (k >= 1) { fly = null; clampCam(); }
 }
-const goHome = () => flyTo(cam.home), goWorld = () => flyTo(cam.min, X0 + GW * CELL / 2, Math.max(Y0 - off() + 2 + canvas.height / cam.min / 2, Y0 - off() + GH * CELL - 2 - (canvas.height / 2 - 165 * canvas.width / innerWidth) / cam.min));
-const shifted = () => Math.abs(cam.x - sim.W / 2) > 4 || Math.abs(cam.y - sim.H / 2) > 4;
+const goHome = () => flyTo(cam.home, sim.W / 2, world ? Math.max(0, Math.min(sim.H, cam.y)) : sim.H / 2), goWorld = () => flyTo(cam.min, X0 + GW * CELL / 2, Math.max(Y0 - off() + 2 + canvas.height / cam.min / 2, Y0 - off() + GH * CELL - 2 - (canvas.height / 2 - 165 * canvas.width / innerWidth) / cam.min));
+const shifted = () => !!world || Math.abs(cam.x - sim.W / 2) > 4 || Math.abs(cam.y - sim.H / 2) > 4; // on the river the map is always up: it is how you find your way along
 const outside = () => world && cam.s < cam.home * 0.8;
 // The wider world stays off the table until a town is big enough to care about it (the charter, size 4).
 // With the Town tool in hand the map itself shows where a town may stand: 1 = buildable. Refreshed a few times a second.
@@ -240,7 +236,7 @@ map.addEventListener('pointermove', mapMove);
 // ---------- touch ----------
 const pts = new Map(); let pinch = null, held = null, last = null, brush = null, stroke = null;
 const radius = () => tool === 'road' || tool === 'town' ? 1.2 : scene === 'rocks' ? 5 : tool === 'plant' ? 6 : 3.4;
-const ROADSAY = { full: 'Out of road length. Bigger towns reach further. Dig takes road up again.', fog: 'Unexplored. Lay road toward it to see more.', edge: 'The valley ends here.' };
+const ROADSAY = { full: 'Out of road length. Bigger towns reach further. Dig takes road up again.', fog: 'Unexplored. Lay road toward it to see more.', edge: 'The land ends here.' };
 function drop() { if (held) { held.held = false; held.lift = 0; held.base = sim.bedAt(held.x, held.y); held = null; sim.stampRocks(); } }
 function work(a, b, still) {
   if (stroke?.dead) return;
@@ -331,7 +327,7 @@ const NAMES = { fish: 'Fish', heron: 'Heron', beaver: 'Beaver', deer: 'Deer', wo
 // On the big map: tap an open valley to go in, a dashed one to open it.
 function tapWorld(p) {
   const y = p.y + off(), k = p.x > -10 && p.x < sim.W + 10 ? Object.keys(SLOT).find(q => y >= SLOT[q] && y < SLOT[q] + sim.H) : null;
-  if (!k) return say('Tap a valley to go in. Drag to look around.');
+  if (!k) return say('Drag to look around.');
   if (valleys[k]) { if (k !== here) { if (view) return say('You are looking at the past. Tap Now first.'); enter(k); } return goHome(); }
   if (canOpen()) return openValley(k);
   say(`Still wild. The charter opens it: a town of size ${goal().town} and ${goal().need} salmon through in one autumn.`, 6000);
@@ -364,10 +360,11 @@ function card(f, life) {
     r = fw ? fw : bk ? bk : rock ? { t: 'Rock', w: 'Water speeds up around it and digs beside it.' } : den ? { t: 'Beaver lodge', w: `Home to ${den.fam}.` }
       : ground(sim, f, i, !view, old, c && `${SEASONS[c.season].toLowerCase()}, year ${c.year + 1}`, life ? [...life.bv.map(b => b.dam).filter(Boolean), ...life.old] : []);
   }
-  const key = r.t + r.w + sel.follow + (r.town ? JSON.stringify(r.town) : '') + (r.chips ? JSON.stringify(r.chips) : ''); if (key === cardKey) return; cardKey = key;
-  $('#cardt').textContent = r.t; $('#cardw').textContent = r.w; $('#cards').replaceChildren(); $('#card').classList.toggle('town', !!r.town);
+  const key = r.t + r.w + sel.follow + (r.town ? JSON.stringify(r.town) : '') + (r.far ? JSON.stringify(r.far) : '') + (r.chips ? JSON.stringify(r.chips) : ''); if (key === cardKey) return; cardKey = key;
+  $('#cardt').textContent = r.t; $('#cardw').textContent = r.w; $('#cards').replaceChildren(); $('#card').classList.toggle('town', !!(r.town || r.far)); $('#card').classList.toggle('far', !!r.far);
   if (r.chips) $('#cards').append(...r.chips.map(c => chip(...c)));
   if (r.town) { const T = r.town; $('#cardt').replaceChildren(el('i', String(T.size)), T.name, chip(T.trend, SIGNS[T.trend].word)); $('#cards').append(...T.goods.map(g => chip(g.id, `${g.have}/${g.want}`, g.state)), ...(T.joined ? [chip('link', T.joined)] : [])); }
+  if (r.far) { const T = r.far; $('#cardt').replaceChildren(el('i', String(T.size)), T.name, chip(T.trend, SIGNS[T.trend].word)); $('#cards').append(chip(T.good, `${T.good} ${T.size}`, T.linked ? 'full' : 'want'), chip('link', T.linked ? 'trading' : 'no way through', T.linked ? 'full' : 'starve')); }
   $('#follow').textContent = sel.follow ? 'Following' : 'Follow'; $('#follow').setAttribute('aria-pressed', !!sel.follow);
 }
 // From the wildlife list straight to the animal.
@@ -387,7 +384,7 @@ $('#undo').onclick = () => {
 function undoable() { if (undo.length && !stroke && performance.now() - undo[undo.length - 1].t > 15000) undo = []; const on = undo.length > 0 && !view && !outside(); if ($('#undobox').hidden === on) $('#undobox').hidden = !on; }
 
 // ---------- controls ----------
-function setTool(t) { tool = t; if (t !== 'look') choose(null); if (t === 'road' && sim) once('road', 'Drag from a town. Blue ground has flooded before. A crossing costs three.'); if (t === 'dig' && sim) once('dig', 'Drag to cut a channel. Digging also takes up road.'); if (t === 'look' && sim) once('look', 'Drag to move around. Tap anything to see what it is.'); if (t === 'plant') once('plant', 'Reeds in the shallows, trees and grass on land.'); for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t); }
+function setTool(t) { tool = t; if (t !== 'look') choose(null); if (t === 'road' && sim) once('road', 'Drag from a town. Lit water carries boats. A crossing costs three.'); if (t === 'dig' && sim) once('dig', 'Drag to cut a channel. Digging also takes up road.'); if (t === 'look' && sim) once('look', 'Drag to move around. Tap anything to see what it is.'); if (t === 'plant') once('plant', 'Reeds in the shallows, trees and grass on land.'); for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t); }
 function setSpeed(s) { speed = s; $('#speed').textContent = ['Paused', '1x', 'Fast'][s]; }
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('#speed').onclick = () => setSpeed((speed + 1) % 3);
@@ -452,14 +449,17 @@ function quest() {
   else if (s.stage === 1) q = town.dock ? { h: `${town.name} is fishing`, s: [chip('fish', 'enough for next size = growth'), 'Watch the bar under its name'] } : { h: 'No fish yet', s: [chip('fish', 'needs a landing'), 'Road, then drag from town to the water'] };
   else if (s.stage === 2) q = { h: 'Size 2: grain', s: [chip('grain', 'comes from meadow beside roads'), 'Road out through open grass', 'Blue ground: richest soil, floods most'] };
   else if (s.stage === 3) q = { h: 'Size 3: timber, and earthworks', s: [chip('timber', 'comes from grown trees beside roads'), 'Raise a bank, then Plant it so it holds', 'Dig a channel to lead water away'] };
-  else if (s.towns.length < 2 && fk.allowed() > 1) q = { h: 'Size 4: second town', s: ['Town, then tap explored dry ground', chip('link', 'towns joined by road or deep water share goods'), 'World button: valleys beyond'] };
-  else { const g = world ? goal() : null; q = g && opened().length < 3 ? (canOpen() ? { h: 'Charter met', s: ['Advisors, then choose a new valley'] } : { h: 'Charter: open a new valley', s: [chip(g.big >= g.town ? 'grow' : 'hold', `town size ${g.big}/${g.town}`, g.big >= g.town ? 'full' : 'want'), chip('fish', `salmon this autumn ${g.now}/${g.need}`, g.now >= g.need ? 'full' : 'want'), 'Towns eat fish: mind the river'] }) : null; }
+  else if (s.towns.length < 2 && fk.allowed() > 1) q = { h: 'Size 4: second town', s: ['Town, then tap explored dry ground', chip('link', 'towns joined by road or deep water share goods')] };
+  else { // past size 4 the valley cannot supply everything: stone and salt come from the neighbours, by road or by boat
+    const far = s.far || [], on = active(s.stage), f = far.find(v => on.includes(v.good) && !(v.net && v.size)), dir = v => v.y < town.y ? 'upstream' : 'downstream';
+    q = f ? { h: `Size ${f.good === 3 ? 5 : 7}: ${GOODS[f.good]}`, s: [chip(GOODS[f.good], `only from ${f.name}, ${dir(f)}`), chip('link', 'join it: road, or water deep enough for boats'), 'Road tool lights boat water. A gap is a shoal: dig it'] }
+      : far.length ? { h: 'Trading', s: [...far.filter(v => v.net).map(v => chip(GOODS[v.good], `${v.name} ${v.size}`, 'full')), 'Boats on the water are the trade', 'Flood a neighbour or block the river and it stops'] } : null; }
   const st = land ? s.stage : 9, key = (q ? q.h + q.s.map(v => v.textContent ?? v).join() : '') + st + tool + fk.used() + fk.cap() + s.towns.length;
   if (key === questKey) return; questKey = key;
   $('#quest').hidden = !q; $('#questw').replaceChildren(...(q ? [el('b', q.h), ...q.s.map(v => { const d = el('span', ''); d.append(v); return d; })] : []));
   for (const b of document.querySelectorAll('[data-tool]')) { const hide = b.dataset.tool === 'town' ? !land || fk.canTown(-1, -1) === 'x' : +b.dataset.stage > st; if (b.hidden !== hide) b.hidden = hide; }
   $('#hintl').textContent = tool === 'road' ? `Road ${fk.used()} of ${fk.cap()}` : tool === 'town' ? `Towns ${s.towns.length} of ${Math.max(1, s.stage < 4 ? 1 : fk.allowed())}` : s.towns.length ? `${s.towns.length} town${s.towns.length > 1 ? 's' : ''}, largest ${fk.best()}` : 'No town yet';
-  $('#hintr').textContent = tool === 'road' ? 'sign: gathered · ring: not yet' : tool === 'town' ? 'lit: can build · blue: floods' : tool === 'look' ? 'drag to move, tap to inspect' : tool === 'dig' ? 'blue: floods · orange: bare bank' : tool === 'raise' ? 'blue: floods · orange: bare bank' : 'orange: bank wants turf';
+  $('#hintr').textContent = tool === 'road' ? 'sign: gathered · lit water: boats' : tool === 'town' ? 'lit: can build · blue: floods' : tool === 'look' ? 'drag to move, tap to inspect' : tool === 'dig' ? 'blue: floods · orange: bare bank' : tool === 'raise' ? 'blue: floods · orange: bare bank' : 'orange: bank wants turf';
 }
 $('#lifebtn').onclick = () => { closeMenu(); choose(null); book.hidden = !book.hidden; bookT = 0; bookKey = ''; $('#lifebtn').setAttribute('aria-pressed', !book.hidden); document.body.classList.toggle('book', !book.hidden); };
 $('#goalgo').onclick = () => { $('#lifebtn').click(); offer(); };
@@ -471,11 +471,12 @@ function wildlife(s) {
   if (!away && !view && sim.life.news.length && !$('#note').classList.contains('on')) say(sim.life.news.shift(), 4500);
   if (book.hidden || t - bookT < 600) return; bookT = t;
   const fs = view ? view.folk : sim.folk.s;
-  const key = JSON.stringify([report(s, scene === 'plain'), s?.log, fs?.towns, world && !view && [goal().now, goal().k, canOpen(), here]]); if (key === bookKey) return; bookKey = key; // rebuilding under a finger would eat the tap
+  const key = JSON.stringify([report(s, scene === 'plain'), s?.log, fs?.towns, fs?.far]); if (key === bookKey) return; bookKey = key; // rebuilding under a finger would eat the tap
   $('#kinds').replaceChildren(...report(s, scene === 'plain').filter(r => HEALTH.includes(r[0])).sort((a, b) => HEALTH.indexOf(a[0]) - HEALTH.indexOf(b[0])).map(([k, n, why]) => { const d = el('button', ''); d.append(el('b', k), el('i', n), el('span', why)); if (n === 'None') { d.className = 'none'; d.disabled = true; } d.onclick = () => { $('#lifebtn').click(); k === 'Geese' ? goWorld() : visit(ROWS[k]); }; return d; }));
   const on = active(fs?.stage || 0), gname = ['grain', 'timber', 'fish'];
-  $('#towns').replaceChildren(...(fs?.towns.length ? fs.towns.map(t => { const d = el('button', ''), b = el('div', ''), T = reading(sim.folk, t), row = el('span', ''); row.append(chip(T.trend, null), ...T.goods.map(g => chip(g.id, `${g.have}/${g.want}`, g.state))); b.append(el('b', t.name), row); d.append(el('i', String(t.size)), b); d.onclick = () => { $('#lifebtn').click(); flyTo(cam.home * 2.4, t.x, t.y); choose({ x: t.x, y: t.y }); setTool('look'); choose({ x: t.x, y: t.y }); }; return d; }) : [el('p', 'No towns yet.')]));
-  const gb = $('#goal'); gb.hidden = !world || !!view || (fs?.stage || 0) < 4;
+  $('#towns').replaceChildren(...(fs?.towns.length ? fs.towns.map(t => { const d = el('button', ''), b = el('div', ''), T = reading(sim.folk, t), row = el('span', ''); row.append(chip(T.trend, null), ...T.goods.map(g => chip(g.id, `${g.have}/${g.want}`, g.state))); b.append(el('b', t.name), row); d.append(el('i', String(t.size)), b); d.onclick = () => { $('#lifebtn').click(); flyTo(cam.home * 2.4, t.x, t.y); choose({ x: t.x, y: t.y }); setTool('look'); choose({ x: t.x, y: t.y }); }; return d; }) : [el('p', 'No towns yet.')]),
+    ...(fs?.far || []).map(t => { const d = el('button', ''), b = el('div', ''), row = el('span', ''), on = t.net && t.size; d.className = 'far'; row.append(chip(GOODS[t.good], on ? `sends ${t.size}` : 'no way through', on ? 'full' : 'want')); b.append(el('b', t.name), row); d.append(el('i', String(t.size)), b); d.onclick = () => { $('#lifebtn').click(); setTool('look'); flyTo(cam.home * 1.6, t.x, t.y); choose({ x: t.x, y: t.y }); }; return d; }));
+  const gb = $('#goal'); gb.hidden = true;
   if (!gb.hidden) {
     const g = goal(), done = opened().length === 3, ready = canOpen(), where = g.k === here ? '' : ` (${TITLE[g.k].toLowerCase()})`;
     $('#goalt').textContent = ready ? 'A new valley is open to you' : done ? 'All three valleys are yours' : 'The charter' + where; $('#goaln').textContent = ready || done ? '' : `Town ${g.big}/${g.town} · Salmon ${g.now}/${g.need}`;
@@ -540,7 +541,7 @@ function frame() {
       else { document.body.classList.toggle('compare', !!before); home(); }
     }
   } else if (running) {
-    const lim = speed === 1 ? 3 : 60, ms = speed === 1 ? 9 : 11;
+    const lim = speed === 1 ? 3 : 60, ms = speed === 1 ? 9 : 15;
     for (let k = 0; k < lim && performance.now() - t0 < ms; k++) advance();
     others(t0, ms + 2);
   }
@@ -557,7 +558,7 @@ function frame() {
     world: !!world, oy: world ? off() : 0, murk, sky, rain: Math.max(sky.rain, called), q: [q, q, qOut] }, cam, performance.now() / 1000, rocks, brush, seg, outside() ? 0 : n);
   const wild = view ? view.life : sim.life.s, far = !!outside();
   if (away) fauna.draw({ s: null }, 0, 0);
-  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: far && world ? plots() : null, open: world ? opened().map(k => SLOT[k] - off()) : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, net: view ? null : sim.folk.rnet, marks: !view && !far && (tool === 'road' || tool === 'town' || (sel && !sel.q)) ? sim.folk.marks : null, silt: sim.silt, mark: !view && tool !== 'look' ? sim.mark : null, bank: !view && (tool === 'raise' || tool === 'plant' || tool === 'dig') ? sim.bank : null, site: !view && tool === 'town' ? sites() : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
+  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: null, open: world ? opened().map(k => SLOT[k] - off()) : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, net: view ? null : sim.folk.rnet, lanes: view || far ? null : sim.folk.lanes, nav: !view && !far && tool === 'road' ? sim.folk.comp : null, marks: !view && !far && (tool === 'road' || tool === 'town' || (sel && !sel.q)) ? sim.folk.marks : null, silt: sim.silt, mark: !view && tool !== 'look' ? sim.mark : null, bank: !view && (tool === 'raise' || tool === 'plant' || tool === 'dig') ? sim.bank : null, site: !view && tool === 'town' ? sites() : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
   last0 = t0; if (!away) { arrive(); card(f, wild); undoable(); quest(); } wildlife(wild); readouts(sky, q);
   drawMap(f);
 }
