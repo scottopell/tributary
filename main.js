@@ -1,13 +1,13 @@
-import { Sim, SCENES } from './sim.js?v=6';
-import { Renderer } from './render.js?v=6';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=6';
-import { climate, YEAR } from './climate.js?v=6';
-import { Fauna } from './fauna.js?v=6';
-import { report, GOAL } from './life.js?v=6';
-import { ground } from './inspect.js?v=6';
-import { words, active, reading } from './folk.js?v=6';
-import { SIGNS, chip, icon } from './signs.js?v=6';
-import { TOWN } from './life.js?v=6';
+import { Sim, SCENES } from './sim.js?v=7';
+import { Renderer } from './render.js?v=7';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=7';
+import { climate, YEAR } from './climate.js?v=7';
+import { Fauna } from './fauna.js?v=7';
+import { report, GOAL } from './life.js?v=7';
+import { ground } from './inspect.js?v=7';
+import { words, active, reading } from './folk.js?v=7';
+import { SIGNS, chip, icon } from './signs.js?v=7';
+import { TOWN } from './life.js?v=7';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
@@ -306,6 +306,7 @@ function up(e) {
   }
   if (held) { held.x = clampR(held.tx, sim.W); held.y = clampR(held.ty, sim.H); }
   if (stroke?.live && !stroke.dead && tool === 'road' && last && stroke.from) { const to = sim.folk.landing(last.x, last.y, stroke.r, stroke.n0, stroke.from); if (to) work(last, to); } // stopped just short of another road: join it
+  if (stroke?.live && tool === 'road' && sim.folk.s.towns.length) sim.folk.survey(); // show at once what the new road reaches
   stroke = last = brush = null; drop();
 }
 const clampR = (v, L) => Math.max(4, Math.min(L - 5, v));
@@ -353,8 +354,9 @@ function card(f, life) {
     r = fw ? fw : rock ? { t: 'Rock', w: 'Water speeds up around it and digs beside it.' } : den ? { t: 'Beaver lodge', w: `Home to ${den.fam}.` }
       : ground(sim, f, i, !view, old, c && `${SEASONS[c.season].toLowerCase()}, year ${c.year + 1}`, life ? [...life.bv.map(b => b.dam).filter(Boolean), ...life.old] : []);
   }
-  const key = r.t + r.w + sel.follow + (r.town ? JSON.stringify(r.town) : ''); if (key === cardKey) return; cardKey = key;
+  const key = r.t + r.w + sel.follow + (r.town ? JSON.stringify(r.town) : '') + (r.chips ? JSON.stringify(r.chips) : ''); if (key === cardKey) return; cardKey = key;
   $('#cardt').textContent = r.t; $('#cardw').textContent = r.w; $('#cards').replaceChildren(); $('#card').classList.toggle('town', !!r.town);
+  if (r.chips) $('#cards').append(...r.chips.map(c => chip(...c)));
   if (r.town) { const T = r.town; $('#cardt').replaceChildren(el('i', String(T.size)), T.name, chip(T.trend, SIGNS[T.trend].word)); $('#cards').append(...T.goods.map(g => chip(g.id, `${g.have}/${g.want}`, g.state)), ...(T.joined ? [chip('link', T.joined)] : [])); }
   $('#follow').textContent = sel.follow ? 'Following' : 'Follow'; $('#follow').setAttribute('aria-pressed', !!sel.follow);
 }
@@ -542,7 +544,7 @@ function frame() {
     world: !!world, oy: world ? off() : 0, murk, sky, rain: Math.max(sky.rain, called), q: [q, q, qOut] }, cam, performance.now() / 1000, rocks, brush, seg, outside() ? 0 : n);
   const wild = view ? view.life : sim.life.s, far = !!outside();
   if (away) fauna.draw({ s: null }, 0, 0);
-  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: far && world ? plots() : null, open: world ? opened().map(k => SLOT[k] - off()) : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, silt: sim.silt, mark: !view && (tool === 'road' || tool === 'town') ? sim.mark : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
+  else fauna.draw({ s: wild, f, W: sim.W, H: sim.H, cam, k: cam.s * innerWidth / canvas.width, sky, step: view ? view.step : sim.step_, touch: brush, world: far, oy: world ? off() : 0, plots: far && world ? plots() : null, open: world ? opened().map(k => SLOT[k] - off()) : null, moving: !!view || speed > 0, big: scene === 'rocks', rest: far ? restSpots() : null, folk: view ? view.folk : sim.folk.s, seen: scene === 'rocks' ? null : view ? view.seen : sim.folk.seen, work: view ? null : sim.folk.work, net: view ? null : sim.folk.rnet, marks: !view && !far && (tool === 'road' || tool === 'town' || (sel && !sel.q)) ? sim.folk.marks : null, silt: sim.silt, mark: !view && (tool === 'road' || tool === 'town') ? sim.mark : null, goods: active((view ? view.folk : sim.folk.s)?.stage || 0), key: (view ? 'v' + view.step : 'n') + tool, sel: sel && !far ? sel.q ? { x: sel.q.x, y: sel.q.y, r: 2.2 } : { x: sel.x, y: sel.y, r: 1 } : null }, t0 / 1000, (t0 - last0) / 1000);
   last0 = t0; if (!away) { arrive(); card(f, wild); undoable(); quest(); } wildlife(wild); readouts(sky, q);
   drawMap(f);
 }

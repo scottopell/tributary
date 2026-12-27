@@ -1,6 +1,6 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=6';
-import { stamp, BAD, DIM } from './signs.js?v=6';
+import { spine } from './life.js?v=7';
+import { stamp, BAD, DIM } from './signs.js?v=7';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -18,7 +18,7 @@ export class Fauna {
     if (o.world) { this.folkLayer(); this.fogLayer(); this.shroud(0.62); this.plots(); this.geese(); this.migrate(); return; }
     if (!this.spots || t - this.spotT > 1.5) this.look();
     this.tracks(); this.folkLayer(); this.dams(); this.swim(); this.salmon(); this.beaver(); this.graze(); this.hunt(); this.g.globalAlpha = 1; this.wade(); if (!o.big) this.migrate();
-    this.fogLayer(); this.shroud(1); this.townLabels();
+    this.fogLayer(); this.shroud(1); this.yields(); this.townLabels();
     if (o.sel) this.mark(o.sel.x, o.sel.y, o.sel.r);
   }
   // ---- towns, roads, fields and fog ----
@@ -35,15 +35,17 @@ export class Fauna {
     const rc = fk.rc, n = rc.length;
     if (n) {
       if (this.roadKey !== rc || this.roadN !== n) { this.roadKey = rc; this.roadN = n; this.roadMap = new Map(rc.map((c, k) => [c, k])); }
-      const m = this.roadMap, segs = [[], [], []], dots = [[], [], []];
+      const m = this.roadMap, segs = [[], [], [], []], dots = [[], [], [], []], idle = k => o.net && o.net.length === n && !o.net[k];
       for (let k = 0; k < n; k++) {
-        const c = rc[k], x = c % W, y = c / W | 0, kind = k2 => (fk.rw[k] < 0.5 || fk.rw[k2] < 0.5) ? 2 : (fk.rb[k] && fk.rb[k2]) ? 1 : 0; let any = false;
+        const c = rc[k], x = c % W, y = c / W | 0, kind = k2 => (fk.rw[k] < 0.5 || fk.rw[k2] < 0.5) ? 2 : idle(k) ? 3 : (fk.rb[k] && fk.rb[k2]) ? 1 : 0; let any = false;
         for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) { const k2 = m.get(c + dy * W + dx); if (k2 === undefined) continue; any = true; if (dx && dy && (m.has(c + dx) || m.has(c + W))) continue; segs[kind(k2)].push(x, y, x + dx, y + dy); }
-        if (!any && !m.has(c - 1) && !m.has(c - W) && !m.has(c - W - 1) && !m.has(c - W + 1)) dots[fk.rw[k] < 0.5 ? 2 : fk.rb[k] ? 1 : 0].push(x, y);
+        if (!any && !m.has(c - 1) && !m.has(c - W) && !m.has(c - W - 1) && !m.has(c - W + 1)) dots[fk.rw[k] < 0.5 ? 2 : idle(k) ? 3 : fk.rb[k] ? 1 : 0].push(x, y);
       }
+      for (const t of fk.towns) if (t.gate) segs[0].push(t.x, t.y, t.gate[0], t.gate[1]); // a town's join to its road is drawn, so joined and merely near look different
       this.land(); const wd = Math.max(0.62, 2.4 / o.k); g.lineCap = 'round'; g.lineJoin = 'round';
       const stroke = (l, w, col, dash) => { if (!l.length) return; g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let q = 0; q < l.length; q += 4) { g.moveTo(l[q], l[q + 1]); g.lineTo(l[q + 2], l[q + 3]); } g.stroke(); g.setLineDash([]); };
       const spot = (l, r, col) => { g.fillStyle = col; for (let q = 0; q < l.length; q += 2) { g.beginPath(); g.arc(l[q], l[q + 1], r, 0, TAU); g.fill(); } };
+      stroke(segs[3], wd * 1.5, '#2c2c29'); stroke(segs[3], wd, '#8f8c82'); spot(dots[3], wd * 0.75, '#2c2c29'); spot(dots[3], wd * 0.5, '#8f8c82'); // grey: joins no town
       stroke(segs[0], wd * 1.5, '#4a3520'); stroke(segs[0], wd, '#c9a56a'); spot(dots[0], wd * 0.75, '#4a3520'); spot(dots[0], wd * 0.5, '#c9a56a');
       stroke(segs[1], wd * 2.1, '#2e2114'); stroke(segs[1], wd * 1.4, '#8a6238'); stroke(segs[1], wd * 0.35, '#c79d63'); spot(dots[1], wd, '#8a6238');
       g.lineCap = 'butt'; stroke(segs[2], wd * 1.5, 'rgba(30,16,10,.75)'); stroke(segs[2], wd * 0.9, '#e0563f', [wd * 1.1, wd * 0.9]); g.lineCap = 'round'; spot(dots[2], wd * 0.75, 'rgba(30,16,10,.75)'); spot(dots[2], wd * 0.5, '#e0563f');
@@ -70,6 +72,15 @@ export class Fauna {
   fogLayer() {
     const { o } = this; if (!o.seen) return; const N = o.W * o.H;
     this.g.imageSmoothingEnabled = true; this.sheet('fogC', 0.4, d => { for (let i = 0; i < N; i++) { const q = i * 4; d[q] = 16; d[q + 1] = 17; d[q + 2] = 15; d[q + 3] = o.seen[i] ? 0 : 150; /* a veil, not a wall: unexplored land can be read and reshaped, but not built on */ } });
+  }
+  // Yield marks: a sign where a good is being gathered (bright disc) or lies out of reach (dim, hollow). Bigger sign, more of it.
+  yields() {
+    const { o, g, d } = this; if (!o.marks) return; g.setTransform(d, 0, 0, d, 0, 0);
+    for (const m of o.marks) {
+      const X = (m.x - o.cam.x) * o.k + this.w / 2, Y = (m.y - o.cam.y) * o.k + this.h / 2; if (X < -20 || Y < -20 || X > this.w + 20 || Y > this.h + 20) continue;
+      const s = m.id === 'fish' ? 15 : Math.max(12, Math.min(18, 10 + m.v * 5)); g.beginPath(); g.arc(X, Y, s * 0.72, 0, TAU);
+      if (m.on) { g.fillStyle = 'rgba(20,16,10,.82)'; g.fill(); stamp(g, m.id, X, Y, s); } else { g.fillStyle = 'rgba(20,16,10,.5)'; g.fill(); g.strokeStyle = 'rgba(201,185,140,.55)'; g.lineWidth = 1; g.setLineDash([2, 2]); g.stroke(); g.setLineDash([]); g.globalAlpha = 0.8; stamp(g, m.id, X, Y, s * 0.9, '#d9cda6'); g.globalAlpha = 1; }
+    }
   }
   // City bars: size in a box, name beside it, one pip for each good the town needs.
   townLabels() {

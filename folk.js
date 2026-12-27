@@ -1,7 +1,7 @@
 // People. You found towns and draw roads; whether anyone stays is up to the valley.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const FT = 100; // steps between updates
-export { TOWN as CHARTER } from './life.js?v=6';
+export { TOWN as CHARTER } from './life.js?v=7';
 export const GOODS = ['grain', 'timber', 'fish'];
 const UNIT = { grain: 40, timber: 16, fish: 5 }; // how much land, wood or fish keeps one size of town
 const BRIDGE = 3, REACH0 = 36, REACH1 = 14, WORK = 4, YARD = 6, MAXSIZE = 9;
@@ -180,21 +180,27 @@ export class Folk {
       const c = shore(i % W, i / W | 0, 3); if (c) land[k] = 1; if (c > 0) join(k, R + T + c);
     }
     for (let t = 0; t < T; t++) {
-      const o = s.towns[t]; for (let j = -3; j <= 3; j++) for (let d = -3; d <= 3; d++) { const q = map[(o.y + j) * W + o.x + d] - 1; if (q >= 0 && s.rw[q] >= 0.5 && Math.hypot(j, d) < 3.6) join(R + t, q); }
+      const o = s.towns[t]; let gd = 9; o.gate = null; // gate: the road cell the town is joined to, so the join can be drawn
+      for (let j = -3; j <= 3; j++) for (let d = -3; d <= 3; d++) { const q = map[(o.y + j) * W + o.x + d] - 1; if (q >= 0 && s.rw[q] >= 0.5 && Math.hypot(j, d) < 3.6) { join(R + t, q); if (Math.hypot(j, d) < gd) { gd = Math.hypot(j, d); o.gate = [o.x + d, o.y + j]; } } }
       const c = shore(o.x, o.y, 8); if (c) land[R + t] = 1; if (c > 0) join(R + t, R + T + c);
     }
     const nets = [], at = new Map();
     for (let t = 0; t < T; t++) { const r = find(R + t); let n = at.get(r); if (!n) { n = { id: nets.length + 1, towns: [], tot: 0, raw: [0, 0, 0], has: [0, 0, 0], landing: false, wood: [] }; at.set(r, n); nets.push(n); } n.towns.push(s.towns[t]); n.tot += s.towns[t].size; if (land[R + t]) n.landing = true; }
     // the land each group works: a short way either side of its roads, a little more round its towns
     work.fill(0);
+    // yield marks: in each block of land, how much of each good is being gathered (on) and how much lies unreached (off)
+    const B = 8, bw = Math.ceil(W / B), blocks = new Map();
+    const add = (i, g, v, on) => { const key = (((i / W | 0) / B | 0) * bw + ((i % W) / B | 0)) * 4 + g * 2 + (on ? 1 : 0); let m = blocks.get(key); if (!m) blocks.set(key, m = { g, on, v: 0, x: 0, y: 0 }); m.v += v; m.x += v * (i % W); m.y += v * (i / W | 0); };
     const stamp = (x, y, r, id) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = x + i, Y = y + j; if (X < 2 || Y < 4 || X > W - 3 || Y > H - 5 || i * i + j * j > r * r + 1) continue; const c = Y * W + X; if (!work[c]) work[c] = id; } };
     for (let t = 0; t < T; t++) stamp(s.towns[t].x, s.towns[t].y, YARD, at.get(find(R + t)).id);
-    for (let k = 0; k < R; k++) { if (s.rw[k] < 0.5) continue; const n = at.get(find(k)); if (!n) continue; if (land[k]) n.landing = true; stamp(s.rc[k] % W, s.rc[k] / W | 0, WORK, n.id); }
+    const rnet = this.rnet = new Uint8Array(R); // which group each road cell serves; 0 = joins no town, so it earns nothing
+    for (let t = 0; t < T; t++) if (land[R + t]) at.get(find(R + t)).dockAt ??= [s.towns[t].x, s.towns[t].y + 2];
+    for (let k = 0; k < R; k++) { if (s.rw[k] < 0.5) continue; const n = at.get(find(k)); if (!n) continue; rnet[k] = n.id; if (land[k]) { n.landing = true; n.dockAt ??= [s.rc[k] % W, s.rc[k] / W | 0]; } stamp(s.rc[k] % W, s.rc[k] / W | 0, WORK, n.id); }
     for (let i = W * 4; i < N - W * 4; i++) {
-      const id = work[i]; if (!id) continue; const n = nets[id - 1];
+      const id = work[i], n = id ? nets[id - 1] : null, see = this.seen[i];
       if (map[i] || h[i] > 0.03) { work[i] = 0; continue; }
-      if (tree[i] > 0.35) { n.raw[1] += tree[i]; if (n.wood.length < 400) n.wood.push(i); work[i] = 0; }
-      else if (veg[i] > 0.45 && tree[i] < 0.25) n.raw[0] += 0.5 + 0.7 * silt[i]; // meadow; best where a flood left silt
+      if (tree[i] > 0.35) { if (n) { n.raw[1] += tree[i]; if (n.wood.length < 400) n.wood.push(i); } if (n || see) add(i, 1, tree[i] / UNIT.timber, !!n); work[i] = 0; }
+      else if (veg[i] > 0.45 && tree[i] < 0.25) { const v = 0.5 + 0.7 * silt[i]; if (n) n.raw[0] += v; if (n || see) add(i, 0, v / UNIT.grain, !!n); } // meadow; best where a flood left silt
       else work[i] = 0;
     }
     for (const t of s.towns) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) work[(t.y + j) * W + t.x + i] = 0;
@@ -205,6 +211,8 @@ export class Folk {
       const on = active(s.stage), nt = n.towns.length, want = on.find(g => n.has[g] < need(n.tot + 1, nt, g)), lack = on.some(g => n.has[g] < need(n.tot, nt, g) - 0.25);
       for (const t of n.towns) { t.has = n.has.map(v => Math.round(v * 10) / 10); t.tot = n.tot; t.nt = nt; t.short = want === undefined ? '' : GOODS[want]; t.lack = lack && n.tot > nt ? 1 : 0; t.dock = n.landing ? 1 : 0; t.net = n.id; }
     }
+    this.marks = [...blocks.values()].filter(m => m.v >= (m.on ? 0.12 : 0.3)).map(m => ({ id: GOODS[m.g], x: m.x / m.v, y: m.y / m.v, v: m.v, on: m.on }));
+    for (const n of nets) if (n.dockAt) this.marks.push({ id: 'fish', x: n.dockAt[0], y: n.dockAt[1], v: n.raw[2], on: true });
     this.nets = nets; return nets;
   }
 }
@@ -226,6 +234,7 @@ export function words(folk, x, y) {
     return { t: `${t.name}, size ${t.size}`, town: reading(folk, t), w: t.wet > 2 ? 'Under water. Raise the ground or wait for the river to fall.' : t.short ? fix[t.short] : 'Has all it needs for the next size.' };
   }
   const k = folk.roadAt(x, y, 1.6); if (k < 0) return null;
-  const bad = s.rw[k] < 0.5;
+  const bad = s.rw[k] < 0.5, net = folk.nets?.[(folk.rnet?.[k] || 0) - 1];
+  if (!bad) return { t: s.rb[k] ? 'Bridge' : 'Road', chips: net ? active(s.stage).map(g => [GOODS[g], Math.floor(net.has[g] + 0.05), 'plain']) : [], w: net ? `Serves ${net.towns.map(t => t.name).join(' and ')}. Totals are for all its roads.` : 'Idle: joins no town, so it gathers nothing. Bring it to within a few steps of a town.' };
   return { t: s.rb[k] ? (bad ? 'Broken bridge' : 'Bridge') : bad ? 'Washed-out road' : 'Road', w: bad ? 'Nothing passes. Pick Road and tap it to mend the whole stretch.' : s.rb[k] ? 'Costs three lengths of road. A big flood in a deep, fast channel can take it.' : 'People work the land a short way either side. Standing water ruins it.' };
 }
