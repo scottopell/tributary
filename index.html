@@ -48,7 +48,7 @@ input[type=range]{flex:1;width:100%;min-width:0;height:32px;margin:0;accent-colo
 #stats b{display:block;font-size:17px;color:#f3f1ea}
 .world #stats{display:grid}.world #tools{display:none}
 .world #worldbtn{background:#e9e3d2;color:#1b211f}
-[data-scene=rocks] #worldbtn{display:none}
+[data-scene=rocks] #worldbtn,.early #worldbtn{display:none}
 #fauna{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #right{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + var(--dock,108px) + 14px);display:grid;gap:8px;justify-items:end}
 #comparebox{display:none}.compare #comparebox{display:block}
@@ -75,47 +75,53 @@ input[type=range]{flex:1;width:100%;min-width:0;height:32px;margin:0;accent-colo
 #pick h2{font-size:19px;margin:0}#pick p{margin:0 0 4px;color:#c9c8bf}#pick button{background:#3a443f;padding:12px 14px;text-align:left}#pick button b{display:block;font-size:16px}#pick button span{font-size:14px;color:#d6d4ca}#pick #picklater{background:none;text-align:center;padding:0}
 .book #zoom,.book #right{visibility:hidden}
 
-/* ---- Tributary: parchment and brass, after the old empire-builders ---- */
-html,body{font:600 15px/1.3 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif;color:#2a2013}
-.pane{background:linear-gradient(#efe2b9,#dcc88f);-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:5px;border:2px solid #4a3922;box-shadow:inset 0 0 0 1px #f8eecb,0 2px 7px rgba(0,0,0,.55);color:#2a2013}
-button{border-radius:3px}
-[aria-pressed=true],.world #worldbtn{background:#7c2a1f;color:#fbf1d2}
-button:focus-visible,input:focus-visible{outline:2px solid #7c2a1f}
-#when{font-variant:small-caps;letter-spacing:.04em;font-size:16px;min-width:0;padding:0 12px;display:flex;align-items:center;min-height:44px}
-#top{align-items:stretch}
-#note{top:calc(env(safe-area-inset-top) + 156px);background:linear-gradient(#2f2618,#221b11);color:#f6ecc9;border-color:#b89a55;box-shadow:0 2px 8px rgba(0,0,0,.6);font-weight:500;z-index:2}
-.zoomed #note{left:50%;right:auto;transform:translateX(-50%);max-width:min(86vw,420px)}
-#quest{position:fixed;top:calc(env(safe-area-inset-top) + 62px);left:8px;right:8px;margin:0 auto;max-width:460px;padding:8px 12px 9px;display:grid;grid-template-columns:38px 1fr;gap:10px;align-items:center;text-align:left;font-weight:500;font-size:14px;line-height:1.32;min-height:0}
+/* ---- Tributary: one material (ink glass, brass hairline), one voice (serif), the map first ---- */
+html,body{font:500 14px/1.3 Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif;color:#efe4c4;background:#0f100e}
+.pane{background:rgba(20,18,13,.8);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:4px;border:1px solid rgba(184,154,85,.5);box-shadow:0 1px 5px rgba(0,0,0,.5);color:#efe4c4}
+button{border-radius:3px;min-height:40px}
+[aria-pressed=true],.world #worldbtn{background:#c9a55c;color:#1a160e}
+button:focus-visible,input:focus-visible{outline:1px solid #c9a55c}
+.caps,#when,#end,#quest b,#hint b,#book h2,#book h3,#pick h2{font-variant:small-caps;letter-spacing:.06em}
+/* top: the calendar and everything that moves it, in one strip */
+#top{align-items:center;gap:0;justify-content:flex-start;padding:0 2px 0 12px;height:40px}
+#top.pane>*{pointer-events:auto}#top{pointer-events:auto}
+#when{font-size:15px;flex:1;color:#e9c97a}
+#top button{padding:0 10px;font-size:14px}
+#top button+button{border-left:1px solid rgba(184,154,85,.28);border-radius:0}
+#note{top:calc(env(safe-area-inset-top) + 56px);font-size:13.5px;padding:7px 12px;z-index:2}
+#menu{top:calc(env(safe-area-inset-top) + 54px);z-index:5}
+#mapbox{top:calc(env(safe-area-inset-top) + 56px);padding:3px}
+#map{width:58px;border-radius:2px}#full{width:58px;min-height:28px;font-size:12px;color:#c9b98c}
+.zoomed #note{max-width:calc(100vw - 92px)}
+/* small square chips beside the map */
+#zoom{grid-auto-flow:row}#zoom button,#zoom #worldbtn{width:40px;min-height:38px;font-size:19px;padding:0}#zoom #worldbtn{font-size:11.5px}
+#zoom button+button{border-top:1px solid rgba(184,154,85,.28);border-radius:0}
+#right{gap:6px}#right button{min-height:38px;font-size:13.5px;padding:0 12px}
+/* bottom: advisor's word, then the tools it is talking about */
+#dock{padding:0;width:min(calc(100vw - 16px),460px)}
+#quest{display:block;width:100%;text-align:left;padding:8px 12px 8px;font-size:13.5px;line-height:1.34;font-weight:500;min-height:0;border-radius:0;border-bottom:1px solid rgba(184,154,85,.28)}
 #quest[hidden],.away #quest,.world #quest,.book #quest{display:none}
-#quest i{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#e7c9a0 0 24%,transparent 25%),radial-gradient(circle at 50% 105%,#7c2a1f 0 46%,transparent 47%),#3f4f63;border:2px solid #4a3922;box-shadow:inset 0 0 0 1px #d9c48a}
-#quest b{display:block;font-variant:small-caps;letter-spacing:.06em;font-size:13px;color:#7c2a1f}
-.zoomed #mapbox{top:auto;bottom:calc(env(safe-area-inset-bottom) + var(--dock,108px) + 172px)}
-#hint{padding:4px 10px 6px;font-size:13.5px;font-weight:500;display:flex;justify-content:space-between;gap:10px}#hint b{font-variant:small-caps;letter-spacing:.04em}
+#quest b{color:#c9a55c;font-size:12.5px;margin-right:7px}
+#hint{padding:6px 12px 0;font-size:12.5px;display:flex;justify-content:space-between;gap:10px;color:#b9ab84}#hint b{color:#e9c97a;font-weight:600}
+#tools{padding:4px}#tools button[hidden]{display:none}#tools button{font-size:14px;padding:0 2px}
+#card{border-bottom:1px solid rgba(184,154,85,.28);padding:6px 4px 6px 12px}
+#stats{padding:6px 0 8px;color:#b9ab84}#stats b{color:#efe4c4;font-size:15px}
 #timebar,#comparebox,.compare #comparebox{display:none}
-#tools button[hidden]{display:none}#tools button{font-size:14px;padding:0 2px}
-#book h2,#pick h2{font-variant:small-caps;letter-spacing:.05em}
-#book h3{font-variant:small-caps;letter-spacing:.05em;font-size:15px;margin:12px 0 2px;color:#7c2a1f;border-bottom:1px solid #b9a468;padding-bottom:2px}
-#kinds span,#goal p,#card p,#pick p,#stats{color:#5a4a30}#stats b,#kinds b{color:#2a2013}
-#kinds .none b,#kinds .none i,#log span{color:#8a7a58}
-#goalbar{background:#b9a468}#goalbar i{background:#7c2a1f}
-#goalgo,#pick button{background:#7c2a1f;color:#fbf1d2}#pick button span{color:#f0dfb4}#pick #picklater{color:#2a2013}
-#pick{background:linear-gradient(#efe2b9,#dcc88f)}
+#book h3{font-size:14px;margin:12px 0 2px;color:#c9a55c;border-bottom:1px solid rgba(184,154,85,.3);padding-bottom:2px}
+#kinds span,#goal p,#card p,#pick p{color:#b9ab84}#kinds .none b,#kinds .none i,#log span{color:#8d8263}
+#goalbar{background:#3b3526}#goalbar i{background:#c9a55c}
+#goalgo,#pick button{background:#c9a55c;color:#1a160e}#pick button span{color:#3a3020}#pick #picklater{background:none;color:#efe4c4}
+#pick{background:rgba(20,18,13,.95)}
 #towns>button{width:100%;text-align:left;display:grid;grid-template-columns:26px 1fr;gap:8px;padding:6px 0;min-height:44px;align-items:center}
-#towns i{font-style:normal;background:#7c2a1f;color:#fbf1d2;width:24px;height:24px;display:grid;place-items:center;border:1px solid #4a3922;font-weight:700}
-#towns span{display:block;font-size:13.5px;font-weight:500;color:#5a4a30}
-#menu{z-index:5}#bar{background:#c9a56a}
-input[type=range]{accent-color:#7c2a1f}
-#end{font-variant:small-caps;letter-spacing:.04em}
+#towns i{font-style:normal;background:#8c2f22;color:#fff6dc;width:22px;height:22px;display:grid;place-items:center;border:1px solid #e8d9ad;font-weight:700;font-size:13px}
+#towns span{display:block;font-size:13px;color:#b9ab84}
+#bar{background:#c9a55c}input[type=range]{accent-color:#c9a55c}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="A river valley you can settle and reshape by touch"></canvas>
 <canvas id="fauna" aria-hidden="true"></canvas>
-<div id="top">
-  <div class="pane"><span id="when">Spring, year 1</span></div>
-  <div class="pane"><button id="speed" aria-label="Change speed">1x</button><button id="more" aria-expanded="false">Menu</button></div>
-</div>
-<button id="quest" class="pane" hidden><i></i><span><b>Domestic advisor</b><span id="questw"></span></span></button>
+<div id="top" class="pane"><span id="when">Spring, year 1</span><button id="speed" aria-label="Change speed">1x</button><button id="sleep"><span id="end">Next year</span></button><button id="more" aria-expanded="false">Menu</button></div>
 <div id="menu" class="pane" hidden>
   <button id="flood">Call a flood</button>
   <label>Water <input id="flow" type="range" min="0.4" max="1.8" step="0.05" value="1"></label>
@@ -124,9 +130,10 @@ input[type=range]{accent-color:#7c2a1f}
 <div id="mapbox" class="pane"><canvas id="map" aria-label="Map of the whole valley. Drag to move the view."></canvas><button id="full">Full view</button></div>
 <div id="zoom" class="pane"><button id="worldbtn" aria-label="Show or leave the wider world">World</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button></div>
 <div id="note" class="pane" role="status"></div>
-<div id="right"><div id="undobox" class="pane" hidden><button id="undo">Undo</button></div><div id="comparebox" class="pane"><button id="compare">Before</button></div><div class="pane"><button id="lifebtn" aria-pressed="false">Advisors</button></div><div class="pane"><button id="sleep"><span id="end">Next year</span></button></div></div>
+<div id="right"><div id="undobox" class="pane" hidden><button id="undo">Undo</button></div><div id="comparebox" class="pane"><button id="compare">Before</button></div><div class="pane"><button id="lifebtn" aria-pressed="false">Advisors</button></div></div>
 <section id="book" class="pane" aria-label="Advisors" hidden><header><h2>Advisors</h2><button id="bookx">Close</button></header><div id="goal" hidden><div><b id="goalt"></b><b id="goaln"></b></div><div id="goalbar"><i></i></div><p id="goalw"></p><button id="goalgo" hidden>Choose a valley</button></div><h3 id="townsh">Towns</h3><div id="towns"></div><h3>Wildlife</h3><div id="kinds"></div><h3>Chronicle</h3><div id="log"></div></section>
 <div id="dock" class="pane">
+  <button id="quest" hidden><b>Advisor</b><span id="questw"></span></button>
   <div id="card" role="status" hidden><div><b id="cardt"></b><p id="cardw"></p></div><button id="follow" aria-pressed="false">Follow</button><button id="cardx" aria-label="Close">Close</button></div>
   <div id="timebar"><input id="time" type="range" min="0" max="1" value="1" step="1" aria-label="Look back in time"></div>
   <div id="hint"><b id="hintl"></b><span id="hintr"></span></div>
@@ -137,6 +144,6 @@ input[type=range]{accent-color:#7c2a1f}
 <section id="pick" class="pane" aria-label="Open a new valley" hidden><h2>The charter is met</h2><p>A town of size and a strong salmon run. Pick a valley to open.</p><button id="pickup"><b>Upstream</b><span>Steep, stony, quick water. Shapes the channels and gravel that reach you.</span></button><button id="pickdown"><b>Downstream</b><span>Flat, wet, slow water. Lives with whatever you send it.</span></button><button id="picklater">Later</button></section>
 <div id="bar"></div>
 <div id="stopbox" class="pane"><button id="stop">Stop here</button></div>
-<script type="module" src="main.js?v=2"></script>
+<script type="module" src="main.js?v=3"></script>
 </body>
 </html>

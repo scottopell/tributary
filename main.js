@@ -1,12 +1,12 @@
-import { Sim, SCENES } from './sim.js?v=2';
-import { Renderer } from './render.js?v=2';
-import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=2';
-import { climate, YEAR } from './climate.js?v=2';
-import { Fauna } from './fauna.js?v=2';
-import { report, GOAL } from './life.js?v=2';
-import { ground } from './inspect.js?v=2';
-import { words, active } from './folk.js?v=2';
-import { TOWN } from './life.js?v=2';
+import { Sim, SCENES } from './sim.js?v=3';
+import { Renderer } from './render.js?v=3';
+import { World, headwater, SLOT, X0, Y0, GW, GH, CELL } from './world.js?v=3';
+import { climate, YEAR } from './climate.js?v=3';
+import { Fauna } from './fauna.js?v=3';
+import { report, GOAL } from './life.js?v=3';
+import { ground } from './inspect.js?v=3';
+import { words, active } from './folk.js?v=3';
+import { TOWN } from './life.js?v=3';
 const $ = q => document.querySelector(q), canvas = $('#c');
 const KEEP = 160, EVERY = 250, PER_HOUR = 800, MAX_AWAY = 14000;
 let world = null, fly = null, quality = 1, fauna, sel = null, seek = null, undo = [], pan = null, glide = null;
@@ -62,7 +62,7 @@ async function open(name, fresh) {
   } n.life.news = [];
   if (!hist.length) hist.push(snap());
   $('#flow').value = sim.flow; fit(); seedParticles(); setTool(s && sim.folk.s.stage ? 'look' : name === 'rocks' ? 'look' : 'town'); setSpeed(1); timeline(); questKey = '';
-  if (name !== 'rocks' && !sim.folk.s.stage) { const F = sim.folk; if (!F.camp) F.start(); cam.s = cam.home * 2.1; cam.x = F.camp[0]; cam.y = F.camp[1]; clampCam(); } // open on the landing place, not on a screen of fog
+  if (name !== 'rocks' && !sim.folk.s.stage) { const F = sim.folk; if (!F.camp) F.start(); F.scout(); cam.s = cam.home * 2.1; cam.x = F.camp[0]; cam.y = F.camp[1]; clampCam(); } // open on the landing place, not on a screen of fog
   if (s) returned(s.t);
   else say('');
 }
@@ -171,7 +171,7 @@ function fit(keep) {
   cam.s = far ? cam.min : cam.home * rel; cam.x = keep === true ? at.x : sim.W / 2; cam.y = keep === true ? at.y : sim.H / 2; clampCam();
 }
 function clampCam() {
-  cam.s = Math.max(cam.min, Math.min(cam.home * 7, cam.s));
+  cam.s = Math.max(wide() ? cam.min : cam.home, Math.min(cam.home * 7, cam.s));
   const hx = canvas.width / cam.s / 2, hy = canvas.height / cam.s / 2, c = (v, h, a, b) => h * 2 >= b - a ? (a + b) / 2 : Math.max(a + h, Math.min(b - h, v));
   // Any edge of the patch can be brought to the middle of the screen, clear of the buttons.
   const sx = world ? Math.max(0, Math.min(sim.W, cam.x)) : c(cam.x, hx, -hx * 0.6, sim.W + hx * 0.6), sy = world ? Math.max(SLOT[opened()[0]] - off(), Math.min(SLOT[opened().at(-1)] - off() + sim.H, cam.y)) : c(cam.y, hy, -hy * 0.6, sim.H + hy * 0.6);
@@ -190,16 +190,18 @@ function flying() {
 const goHome = () => flyTo(cam.home), goWorld = () => flyTo(cam.min, X0 + GW * CELL / 2, Math.max(Y0 - off() + 2 + canvas.height / cam.min / 2, Y0 - off() + GH * CELL - 2 - (canvas.height / 2 - 165 * canvas.width / innerWidth) / cam.min));
 const shifted = () => Math.abs(cam.x - sim.W / 2) > 4 || Math.abs(cam.y - sim.H / 2) > 4;
 const outside = () => world && cam.s < cam.home * 0.8;
+// The wider world stays off the table until a town is big enough to care about it (the charter, size 4).
+const wide = () => world && Object.values(valleys).some(v => v.sim.folk.s.stage >= 4);
 const toLand = (px, py) => { const d = canvas.width / innerWidth; return { x: (px * d - canvas.width / 2) / cam.s + cam.x, y: (py * d - canvas.height / 2) / cam.s + cam.y }; };
 addEventListener('resize', () => fit(true)); // a sliding browser toolbar must not reset the zoom
 function zoomBy(f) {
   if (!sim || fly) return;
-  if (world && f < 1 && cam.s <= cam.home * 1.05) return goWorld();
+  if (wide() && f < 1 && cam.s <= cam.home * 1.05) return goWorld();
   if (outside() && f > 1) return goHome();
-  if (!world && f < 1 && cam.s <= cam.home * 1.05) return goHome();
+  if (!wide() && f < 1 && cam.s <= cam.home * 1.05) return goHome();
   cam.s = f < 1 ? Math.max(cam.home, cam.s * f) : cam.s * f; clampCam();
 }
-$('#worldbtn').onclick = () => { if (sim && world && !away) outside() ? goHome() : goWorld(); };
+$('#worldbtn').onclick = () => { if (sim && wide() && !away) outside() ? goHome() : goWorld(); };
 $('#zin').onclick = () => zoomBy(1.6); $('#zout').onclick = () => zoomBy(1 / 1.6);
 $('#full').onclick = () => goHome();
 // The map appears only while zoomed in: whole land, with a box around the visible part.
@@ -208,7 +210,7 @@ function drawMap(f) {
   const far = !!outside(), on = !far && (cam.s > cam.home * 1.02 || shifted());
   if (far !== document.body.classList.contains('world')) document.body.classList.toggle('world', far);
   if (on !== mapOn) { mapOn = on; document.body.classList.toggle('zoomed', on); }
-  $('#zout').disabled = !on && (!world || far); $('#zin').disabled = cam.s >= cam.home * 6.99;
+  $('#zout').disabled = !on && (!wide() || far); document.body.classList.toggle('early', !wide()); $('#zin').disabled = cam.s >= cam.home * 6.99;
   if (!on) return;
   const { W, H } = sim, now = performance.now();
   if (map.width !== W || map.height !== H || !map.img) { map.width = W; map.height = H; map.img = mc.createImageData(W, H); mapT = 0; }
@@ -290,7 +292,7 @@ canvas.addEventListener('pointermove', e => {
 function up(e) {
   if (!pts.delete(e.pointerId)) return;
   if (stroke && !stroke.live && e.type === 'pointerup' && sim && !away) begin();
-  if (pts.size < 2) { if (pinch && world && cam.s < cam.home) cam.s < cam.home * 0.8 ? goWorld() : flyTo(cam.home, cam.x, cam.y);
+  if (pts.size < 2) { if (pinch && wide() && cam.s < cam.home) cam.s < cam.home * 0.8 ? goWorld() : flyTo(cam.home, cam.x, cam.y);
     if (pinch && !fly && pts.size === 1) { const [p] = pts.values(); pan = { x: p.x, y: p.y, x0: p.x, y0: p.y, t: performance.now(), vx: 0, vy: 0, moved: true }; pinch = null; return; } // lift one finger, keep moving
     pinch = null; }
   if (pan) {
@@ -434,7 +436,7 @@ function quest() {
   else if (s.stage === 1) q = town.dock ? `${town.name} is fishing the river. With food for one size more, a town grows: watch the bar under its name.` : `${town.name} has no fish. Choose Road and drag from the town down to the water.`;
   else if (s.stage === 2) q = `Size 2. Now ${big.name} wants grain too. Drag a Road out through meadow: people farm a short way either side. Blue ground has flooded before: richest soil, riskiest road.`;
   else if (s.stage === 3) q = `Size 3. Now timber is needed. Lead a road to a stand of grown trees. You can shape the land as well: Dig, Raise, Plant.`;
-  else if (s.towns.length < 2 && fk.allowed() > 1) q = 'Size 4. Settlers are ready: choose Town to found a second. Towns joined by road or by boat-deep water share what they have.';
+  else if (s.towns.length < 2 && fk.allowed() > 1) q = 'Size 4. Settlers are ready: choose Town to found a second. Towns joined by road or by boat-deep water share what they have. The World button now shows the valleys beyond.';
   else { const g = world ? goal() : null; q = g && opened().length < 3 ? (canOpen() ? 'The charter is met. Open Advisors to choose a new valley.' : `The charter: a town of size ${g.town} (now ${g.big}) and ${g.need} salmon through in one autumn (today ${g.now}). Towns eat fish, so mind the river.`) : ''; }
   const st = land ? s.stage : 9, key = q + st + tool + fk.used() + fk.cap() + s.towns.length;
   if (key === questKey) return; questKey = key;

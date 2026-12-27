@@ -1,5 +1,5 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=2';
+import { spine } from './life.js?v=3';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -90,10 +90,12 @@ export class Fauna {
   // Valleys on the big map: yours outlined, ones you could open dashed.
   plots() {
     const { g, o, d } = this;
+    // Land nobody has settled lies under a shroud; settled valleys carry their own fog.
+    if (o.plots) { g.setTransform(d, 0, 0, d, 0, 0); g.beginPath(); g.rect(0, 0, this.w, this.h); for (const p of o.plots) if (p.state === 'open') g.rect((0 - o.cam.x) * o.k + this.w / 2, (p.y - o.cam.y) * o.k + this.h / 2, o.W * o.k, o.H * o.k); g.fillStyle = 'rgba(16,17,15,.62)'; g.fill('evenodd'); }
     for (const p of o.plots || []) {
       const X = (0 - o.cam.x) * o.k + this.w / 2, Y = (p.y - o.cam.y) * o.k + this.h / 2, W = o.W * o.k, H = o.H * o.k; g.setTransform(d, 0, 0, d, 0, 0);
       g.globalAlpha = p.state === 'shut' ? 0.45 : 0.95; g.setLineDash(p.state === 'open' ? [] : [6, 5]); g.strokeStyle = '#fff7df'; g.lineWidth = p.here ? 2.5 : 1.5; g.strokeRect(X, Y, W, H); g.setLineDash([]);
-      g.font = '600 13px ui-rounded,-apple-system,system-ui,sans-serif'; g.textAlign = 'center'; const lines = p.text.split('\n'); lines.forEach((l, k) => { const y = Math.min(Y + H - 24, Math.max(Y + H / 2, 84)) + (k - (lines.length - 1) / 2) * 17; g.lineWidth = 3.5; g.strokeStyle = 'rgba(20,26,24,.75)'; g.strokeText(l, X + W / 2, y); g.fillStyle = '#fff'; g.fillText(l, X + W / 2, y); }); g.globalAlpha = 1;
+      g.font = '600 13px Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif'; g.textAlign = 'center'; const lines = p.text.split('\n'); lines.forEach((l, k) => { const y = Math.min(Y + H - 24, Math.max(Y + H / 2, 84)) + (k - (lines.length - 1) / 2) * 17; g.lineWidth = 3.5; g.strokeStyle = 'rgba(20,26,24,.75)'; g.strokeText(l, X + W / 2, y); g.fillStyle = '#fff'; g.fillText(l, X + W / 2, y); }); g.globalAlpha = 1;
     }
   }
   // place the pen at a land position; size in cells, never smaller than `min` css px

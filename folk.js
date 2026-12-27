@@ -1,7 +1,7 @@
 // People. You found towns and draw roads; whether anyone stays is up to the valley.
 // All state is plain data in `s`, so it travels with every snapshot. No DOM; runs in Node.
 export const FT = 100; // steps between updates
-export { TOWN as CHARTER } from './life.js?v=2';
+export { TOWN as CHARTER } from './life.js?v=3';
 export const GOODS = ['grain', 'timber', 'fish'];
 const UNIT = { grain: 40, timber: 16, fish: 5 }; // how much land, wood or fish keeps one size of town
 const BRIDGE = 3, REACH0 = 36, REACH1 = 14, WORK = 4, YARD = 6, MAXSIZE = 9;
@@ -23,13 +23,16 @@ export class Folk {
   start() {
     const { sim, seen } = this, { W, H, z } = sim; if (!this.land) { seen.fill(1); return; }
     seen.fill(0); const y = H >> 1; let x = W >> 1, low = 1e9; for (let i = 8; i < W - 8; i++) if (z[y * W + i] < low) { low = z[y * W + i]; x = i; }
-    this.reveal(x, y, 30); this.camp = [x, y];
+    // Land the settlers on the nearest bank that stands clear of the river, so there is dry ground in sight to build on.
+    const high = i => { for (let d = -2; d <= 2; d++) if (z[y * W + i + d] < low + 0.4) return false; return true; };
+    let site = x; for (let d = 6; d < 26 && site === x; d++) for (const i of [x + d, x - d]) if (i > 10 && i < W - 10 && high(i)) { site = i; break; }
+    this.reveal(site, y, 30); this.camp = [site, y];
   }
   reveal(x, y, r) { const { seen, sim } = this, { W, H } = sim, R = Math.ceil(r); for (let j = Math.max(0, y - R); j <= Math.min(H - 1, y + R); j++) for (let i = Math.max(0, x - R); i <= Math.min(W - 1, x + R); i++) if ((i - x) ** 2 + (j - y) ** 2 <= r * r) seen[j * W + i] = 1; }
   known(x, y) { const { W, H } = this.sim; x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < W && y < H && !!this.seen[y * W + x]; }
   rand() { const s = this.s; s.r = (s.r + 0x6d2b79f5) | 0; let t = Math.imul(s.r ^ (s.r >>> 15), 1 | s.r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   pack() { return JSON.parse(JSON.stringify(this.s)); }
-  restore(p, seen) { this.s = p ? JSON.parse(JSON.stringify(p)) : blank(this.sim.seed ^ 0x1b873593); if (seen) this.seen.set(seen); else this.start(); this.index(); this.work.fill(0); if (this.s.towns.length) this.survey(); }
+  restore(p, seen) { this.s = p ? JSON.parse(JSON.stringify(p)) : blank(this.sim.seed ^ 0x1b873593); if (seen) this.seen.set(seen); else this.start(); if (!this.camp && this.land) { const { W, H } = this.sim; let sx = 0, sy = 0, n = 0; for (let i = 0; i < W * H; i++) if (this.seen[i]) { sx += i % W; sy += i / W | 0; n++; } this.camp = n ? [Math.round(sx / n), Math.round(sy / n)] : [W >> 1, H >> 1]; } this.index(); this.work.fill(0); if (this.s.towns.length) this.survey(); }
   index() { const { map, s } = this; map.fill(0); for (let k = 0; k < s.rc.length; k++) map[s.rc[k]] = k + 1; }
   tell(t) { this.sim.life.tell(t); }
 
@@ -39,6 +42,15 @@ export class Folk {
   best() { return this.s.towns.reduce((n, t) => Math.max(n, t.size), 0); }
   allowed() { const { towns } = this.s; return 1 + Math.floor(towns.reduce((n, t) => n + t.size, 0) / 3); }
   // Why a town cannot go here, or '' if it can.
+  // Before the first town there must always be somewhere in sight to put it: if the river has
+  // covered every known site, the settlers scout as far as the nearest dry one.
+  scout() {
+    const { sim, s, seen, camp } = this, { W, H, h } = sim; if (!this.land || s.towns.length || !camp) return;
+    const dry = (x, y) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (h[(y + j) * W + x + i] > 0.03) return false; return true; };
+    let n = 0, far = 1e9;
+    for (let y = 8; y <= H - 10; y += 2) for (let x = 6; x <= W - 7; x += 2) { if (!dry(x, y)) continue; if (seen[y * W + x]) n++; else far = Math.min(far, Math.hypot(x - camp[0], y - camp[1])); }
+    if (n < 30 && far < 1e9) this.reveal(camp[0], camp[1], far + 10);
+  }
   canTown(x, y) {
     const { sim, s } = this, { W, H, h } = sim; x = Math.round(x); y = Math.round(y);
     if (!this.land) return 'Nobody settles here.';
@@ -97,6 +109,7 @@ export class Folk {
 
   tick() {
     if (!this.land) return; const { s, sim } = this, { W, h, u, v, tree, reed, veg } = sim;
+    if (!s.towns.length) this.scout();
     if (!s.towns.length && !s.rc.length) return;
     // The river against the roads: standing water rots a road, fast deep water takes a bridge.
     let lostRoad = null, lostBridge = null;
