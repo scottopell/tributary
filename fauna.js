@@ -1,6 +1,6 @@
 // Draws animals on a clear layer above the land. Movement here is for the eye only; what lives where comes from life.js.
-import { spine } from './life.js?v=11';
-import { stamp, BAD, DIM } from './signs.js?v=11';
+import { spine } from './life.js?v=12';
+import { stamp, BAD, DIM } from './signs.js?v=12';
 const TAU = 6.283, hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; };
 
@@ -111,10 +111,11 @@ export class Fauna {
     for (const t of fk.far) {
       const X = (t.x - o.cam.x) * o.k + this.w / 2, Y = (t.y - o.cam.y) * o.k + this.h / 2 + Math.max(9, (2.2 + t.size * 0.3) * o.k); if (X < -80 || Y < -40 || X > this.w + 80 || Y > this.h + 40) continue;
       g.setTransform(d, 0, 0, d, 0, 0); g.font = '700 12px Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif'; g.textBaseline = 'middle';
-      const tw = g.measureText(t.name).width, w = 18 + 6 + tw + 8 + 18, x0 = X - w / 2, id = ['', '', '', 'stone', 'salt'][t.good], on = t.net && t.size;
+      const early = (fk.stage || 0) < 5, name = early ? t.name + ' traders' : t.name; /* until trade opens, the bar says outright that this town is not yours */ if (early) { g.font = 'italic 700 12px Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif'; g.globalAlpha = 0.8; }
+      const tw = g.measureText(name).width, w = 18 + 6 + tw + 8 + 18, x0 = X - w / 2, id = ['', '', '', 'stone', 'salt'][t.good], on = t.net && t.size;
       g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y - 1, w + 2, 20); g.fillStyle = '#3f5868'; g.fillRect(x0, Y, 18, 18); g.strokeStyle = '#e8d9ad'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, Y + 0.5, 17, 17);
-      g.fillStyle = t.size ? '#fff6dc' : '#a89a74'; g.textAlign = 'center'; g.fillText(String(t.size), x0 + 9, Y + 9.5); g.textAlign = 'left'; g.fillText(t.name, x0 + 24, Y + 9.5);
-      stamp(g, id, x0 + w - 10, Y + 9, 14, on ? undefined : DIM);
+      g.fillStyle = t.size ? '#fff6dc' : '#a89a74'; g.textAlign = 'center'; g.fillText(String(t.size), x0 + 9, Y + 9.5); g.textAlign = 'left'; g.fillStyle = early ? '#b9c6cf' : g.fillStyle; g.fillText(name, x0 + 24, Y + 9.5);
+      stamp(g, id, x0 + w - 10, Y + 9, 14, on ? undefined : DIM); g.globalAlpha = 1; if (early) continue;
       const gp = Math.max(-1, Math.min(1, t.g || 0)); g.fillStyle = 'rgba(20,16,10,.72)'; g.fillRect(x0 - 1, Y + 19, w + 2, 4); g.fillStyle = gp >= 0 ? '#7fc35a' : '#e0563f'; g.fillRect(x0, Y + 20, w * Math.abs(gp), 2);
     }
   }
